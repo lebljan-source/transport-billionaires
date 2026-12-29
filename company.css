@@ -1,0 +1,24 @@
+#companyBar,#coach{position:fixed;left:var(--edge);top:calc(var(--edge) + 60px);padding:4px;gap:0;white-space:nowrap}#companyBar button{font-size:13px;height:34px;padding:0 10px}#calendar{font-variant-numeric:tabular-nums;color:var(--mint)}#player{border-left:var(--line);border-radius:0}#learn{color:#ffdc91}#coach{white-space:normal;top:calc(var(--edge) + 112px);width:min(380px,95vw);padding:9px 10px 9px 15px;line-height:1.45;gap:6px}#coach[hidden]{display:none}#assist{white-space:nowrap;flex-shrink:0}#task{flex:1}#coach button{flex-shrink:0}#dismiss{padding:0;min-width:28px}#office{width:min(490px,96%);max-height:88dvh;background:linear-gradient(160deg,#102f42fa,#071829fa);padding:21px;overflow:auto;line-height:1.5;font-variant-numeric:tabular-nums}#heading{font-size:23px;margin:0}#tabs{display:flex;margin:14px 0 18px;background:#02132188;border-radius:12px;padding:4px}#tabs button{flex:1;padding:0;height:36px}#desk .row{padding:6px 0;flex-wrap:wrap}#desk h3{margin:16px 0 5px;padding-top:12px;border-top:var(--line)}#desk button{background:#28485e;margin:3px 0}#desk button.active{background:var(--mint)}#office p{color:#c4d7e5;margin:9px 0}#desk progress{width:100%;accent-color:var(--mint)}#desk .won,#desk>.row:first-child b{color:var(--mint)}#office #notice,.minus{color:#ffba82}#roster .row{flex-wrap:wrap}#roster button{font-size:12px;padding:0 9px}#roster article{font-size:14px}#roster article>div:not(.row){margin:6px 0}#cash{font-size:clamp(12px,1vw,15px)}
+@media(max-width:1180px){#finance{top:calc(60px + var(--edge));left:auto;right:var(--edge);transform:none;padding:4px}#finance button{height:34px}#receipt{top:calc(112px + var(--edge))}}
+@media(max-width:820px){#companyBar{left:50%;transform:translateX(-50%);top:calc(var(--edge) + 101px);padding:2px}#finance{left:50%;right:auto;transform:translateX(-50%);top:calc(var(--edge) + 54px)}#coach,#receipt{top:calc(var(--edge) + 145px)}#companyBar button{height:30px}#finance button{padding:0 7px;min-width:30px}#cash{padding:0 4px}#office{padding:14px}#office button{font-size:13px}#office .row{font-size:13px}}
+@media(max-width:410px){#finance button{padding:0 5px;font-size:12px}#cash{font-size:11px}#companyBar button{padding:0 7px}#desk button{padding:0 7px}}
+@media(max-height:500px){#companyBar{top:58px;left:12px;transform:none}#finance{top:6px;left:50%;right:auto;transform:translateX(-50%)}#coach{top:103px}#office{max-height:96dvh}#brand span,#find span{display:none}}
+
+.pin{background:#071d3499;padding-right:10px;font-size:14px}
+#sound{min-width:42px;padding:0 10px}#sound[data-mode="0"] svg{opacity:.63}
+#dispatch,#office{width:min(565px,96%);font-size:15px}
+#form label,#roster button{font-size:14px}#quote,#roster article,details,select{font-size:15px}
+#roster article{padding:14px 12px;border:var(--line);border-radius:14px;background:#173c514d;margin:10px 0}
+#roster b{color:#fff}#roster .row button{background:#24465b;height:38px}#roster .row .cancel{background:none;color:#ffb39e}
+#receipt{font-size:15px;box-shadow:0 0 0 1px #98ffd88c,0 6px 21px #00112c52}
+#guide polyline{stroke-width:7;stroke-dasharray:13 7;animation:guide 1s linear infinite}
+@keyframes guide{to{stroke-dashoffset:-40}}
+.bars{height:80px;position:relative;display:flex;gap:4px;background:linear-gradient(transparent 49%,#739cb5 50%,transparent 51%)}
+.bars div{position:relative;flex:1;background:var(--mint);border-radius:3px;top:50%;transform:translateY(-100%)}.bars div.loss{background:#ff986e;transform:none}
+@media(max-width:1420px){#sound span{display:none}}
+@media(min-width:1181px) and (max-width:1300px){#finance{left:auto;right:var(--edge);transform:none;top:calc(60px + var(--edge))}#receipt{top:calc(115px + var(--edge))}}
+@media(max-width:820px){#dispatch,#office,#quote,#roster article,details,select{font-size:14px}#companyBar button{height:35px}#receipt{top:calc(154px + var(--edge))}#coach:not([hidden]){top:calc(154px + var(--edge))}body:has(#coach:not([hidden])) #receipt{display:none}}
+@media(max-width:600px){#finance,#companyBar{width:calc(100vw - 20px);justify-content:space-between}#cash{font-size:clamp(10px,3vw,13px)}#coach{width:calc(100vw - 24px);font-size:13px}#assist{padding:0 7px}#dispatch select{font-size:13px}#form{grid-template-columns:1fr}#form label{display:grid;grid-template-columns:84px minmax(0,1fr);align-items:center}#form select{margin-top:0}#zoom button{height:40px}#builder{bottom:69px}}
+@media(max-width:365px){#finance button,#companyBar button,#dock button{padding:0 5px}#companyBar button{font-size:12px}#finance{gap:0}#cash{max-width:96px;white-space:normal;text-align:center}}
+@media(max-height:500px){#finance{left:10px;transform:none;right:auto}#brand{display:none}header{justify-content:flex-end}#coach:not([hidden]){top:100px}#receipt{top:57px;left:auto;right:10px;transform:none}}
+@media(prefers-reduced-motion:reduce){#guide polyline{animation:none}}

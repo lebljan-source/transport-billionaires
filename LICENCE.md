@@ -1,0 +1,5 @@
+# Co je přibaleno
+
+- vendor/three.min.js: three.js 0.160.1, [distribuce](https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js), MIT, autoři a plné znění v [vendor/three.LICENSE](vendor/three.LICENSE). Klasický skript kvůli file: bez serveru.
+- Natural Earth 1:50m, [public domain](https://www.naturalearthdata.com/about/terms-of-use/). [Natural Earth II with Shaded Relief and Water](https://naturalearth.s3.amazonaws.com/50m_raster/NE2_50M_SR_W.zip) a [GeoJSON](https://github.com/nvkelso/natural-earth-vector/tree/master/geojson): ne_50m_land, ne_50m_rivers_lake_centerlines, ne_50m_populated_places_simple. V data/ upravené textury souše, stínovaného reliéfu, toků a výběr měst s pop_max (orientační měřítko sídla / aglomerace, nikoliv sčítání roku 1900). Vlastní české názvy a doplňky, orientační polohy průmyslových oblastí a výšková stylizace, ne důlní ani geodetická mapa.
+- Ostatní grafika, uživatelské rozhraní a modely vznikají pro tuto hru. Odkazy v NAVRH.md jsou jen rešerše, nikoli součást hry. Hra za běhu nic nestahuje.
