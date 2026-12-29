@@ -4,14 +4,16 @@ globalThis.Workshop=(()=>{
  const T=THREE,G=Transport,V=T.Vector3,pi=Math.PI,ink='#233242',brass='#e9aa45',ivory='#ffedc3',steel='#84949e',wood='#784832',red='#bf382a',teal='#087568',light='#fff9b1';
  const yaw=(a,b)=>Math.atan2(a.z-b.z,b.x-a.x);
  function kit(parent){
-  const tmp=new T.Object3D(),batches=new Map(),root=new T.Group();parent.add(root);
+  const tmp=new T.Object3D(),batches=new Map(),root=new T.Group();parent.add(root);root.userData.surfaces=parent.userData.surfaces;
   function part(x,y,z,w,h,d,c,ry=0,rz=0,shape='box',rx=0){
    const type=shape+(c===light?'lit':'');if(!batches.has(type))batches.set(type,{shape,lit:c===light,items:[]});
-   tmp.position.set(x,y,z);tmp.rotation.set(rx,ry,rz,'YZX');tmp.scale.set(w,h,d);tmp.updateMatrix();batches.get(type).items.push([tmp.matrix.clone(),new T.Color(c)]);
+   tmp.position.set(x,y,z);tmp.rotation.set(rx,ry,rz,'YZX');tmp.scale.set(w,h,d);tmp.updateMatrix();batches.get(type).items.push([tmp.matrix.clone(),c===light?new T.Color(c):Surfaces.encode(c,c==='#434e5b'?3:c==='#244757'||c==='#18465b'?2:c===wood?0:5)]);
   }
   function finish(){for(const {shape,lit,items} of batches.values()){
    const geo=shape==='box'?new T.BoxGeometry():shape==='cyl'?new T.CylinderGeometry(.5,.5,1,16):new T.DodecahedronGeometry(.5);
-   const mat=lit?new T.MeshBasicMaterial():new T.MeshLambertMaterial({flatShading:true});
+   const surfaces=parent.userData.surfaces;
+   root.userData.surfaces=surfaces;
+   const mat=lit?new T.MeshBasicMaterial({color:new T.Color(2.4,1.95,1.12)}):surfaces.material('model');
    const mesh=new T.InstancedMesh(geo,mat,items.length);mesh.castShadow=mesh.receiveShadow=!lit;
    items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});root.add(mesh);
   }return root}
@@ -113,13 +115,13 @@ globalThis.Workshop=(()=>{
   for(const l of s.lines.filter(l=>l.external)){
    const a=axes(G.place(G.stop(s,l.a).pid)).up,b=axes(G.place(G.stop(s,l.b).pid)).up;
    const normal=new V().crossVectors(a,b).normalize(),angle=a.angleTo(b);
-   const at=t=>a.clone().applyAxisAngle(normal,t*angle).multiplyScalar(World.R+2+Math.sin(pi*t)*l.km*.089);
+   const at=(t,out=new V())=>out.copy(a).applyAxisAngle(normal,t*angle).multiplyScalar(World.R+2+Math.sin(pi*t)*l.km*.089);
    const path=new T.BufferGeometry().setFromPoints(Array.from({length:101},(_,i)=>at(i/100)));
    root.add(new T.Line(path,new T.LineBasicMaterial({color:'#86ffcf'})));
    const marker=new T.Mesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({color:light}));root.add(marker);
-   moves.push(d=>{marker.position.copy(at(l.t));marker.scale.setScalar(Math.max(.9,d*.0037))});
+   moves.push(d=>{at(l.t,marker.position);marker.scale.setScalar(Math.max(.9,d*.0037))});
   }
-  return {draw:d=>moves.forEach(f=>f(d)),dispose(){scene.remove(root);root.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})}};
+  return {draw:d=>{for(const move of moves)move(d)},dispose(){scene.remove(root);root.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})}};
  }
  return {layout,scenery,atlas};
 })();

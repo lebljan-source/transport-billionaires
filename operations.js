@@ -66,8 +66,9 @@ globalThis.makeOperations=function(api,canvas){
  }}
  $('lines').onclick=()=>{toggle(false);fill('from',s.stops.map(a=>[a.id,name(a)]),preferred[0]);destinations();roster();dialog.showModal()};$('closeLines').onclick=()=>dialog.close();
  $('startLine').onclick=()=>{const l=G.launch(s,vehicle(),from().id,to().id,cargo());if(l.error){$('quote').textContent=l.error;return}dialog.close()};
- function step(dt){if(!paused&&!$('office').open&&!dialog.open)G.step(s,dt*speed);const cash=money(s.cash);if($('cash').textContent!==cash)$('cash').textContent=cash;
-  const r=s.last;$('receipt').hidden=s.month>=Economy.END||!r||s.time-r.time>3*speed;if(r&&!$('receipt').hidden){const text=(s.income===r.value?'První tržba! ':'')+`+${money(r.value)} · ${r.cargo} × ${r.n}`;if($('receipt').textContent!==text)$('receipt').textContent=text}
+ let prevCash,prevReceipt;
+ function step(dt){if(!paused&&!$('office').open&&!dialog.open)G.step(s,dt*speed);if(prevCash!==s.cash){prevCash=s.cash;$('cash').textContent=money(s.cash)}
+  const r=s.last;$('receipt').hidden=s.month>=Economy.END||!r||s.time-r.time>3*speed;if(r&&r!==prevReceipt&&!$('receipt').hidden){prevReceipt=r;const text=(s.income===r.value?'První tržba! ':'')+`+${money(r.value)} · ${r.cargo} × ${r.n}`;if($('receipt').textContent!==text)$('receipt').textContent=text}
   if(dialog.open&&s.time-lastStat>.3){lastStat=s.time;stats();quote()}
  }
  function labels(){const p=api.local?.place,key=active()&&p&&api.view.d<11?p.id+'-'+s.version:'';

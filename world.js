@@ -7,7 +7,8 @@ globalThis.World=(()=>{
  ].map(([name,lat,lon,kind],i)=>({id:'s'+i,name,lat,lon,kind}));
  const cities=CITY_DATA.map(([name,lat,lon,pop],i)=>({id:'c'+i,name,lat,lon,pop,kind:'město'}));
  const places=cities.concat(sites),get=name=>places.find(p=>p.name===name);
- function distance(a,b){const s=x=>Math.sin(x*rad/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(s(b.lat-a.lat)+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*s(b.lon-a.lon))))}
+ const s=x=>Math.sin(x*rad/2)**2;
+ function distance(a,b){return 2*R*Math.asin(Math.min(1,Math.sqrt(s(b.lat-a.lat)+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*s(b.lon-a.lon))))}
  function offset(p,x,z){return {lat:clamp(p.lat-z/R/rad,-89.8,89.8),lon:wrap(p.lon+x/(R*rad*Math.max(.01,Math.cos(p.lat*rad))))}}
  function rng(seed){let state=1234;for(const c of seed)state=(Math.imul(state,31)+c.charCodeAt(0))>>>0;return ()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296)}
  // Deliberately compressed city scenery, not a street survey. The same surface is available to route builders.

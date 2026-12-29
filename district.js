@@ -12,10 +12,46 @@ globalThis.makeDistrict=function({p,era,box,cyl,spire,put,boxG,cylG,winMat,clear
    moving.push(t=>g.rotation.z=t*(.72+.05*i)+i);
   }
  }
+ const year=Economy.year(TB.game),region=Chronicle.region(p),styles=scene.userData.styles={};
+ const count=k=>{styles[k]=(styles[k]||0)+1;return true};
+ // Oddělená vozovka na východě, pod ní zůstává místo pro příčné ulice.
+ if(year>=1990&&Economy.population(TB.game,p)>85000){
+  for(let n=-3;n<=3;n++){
+   const z=n*.47,x=1.645;
+   if(clear(x,z,.25))continue;
+   box(x,.02,z,.045,.099,.063,silver);box(x,.119,z,.141,.02,.47,'#76726b');
+   for(const s of [-1,0,1])box(x+s*.068,.139,z,.004,.009,.47,silver);
+   for(let j=-2;j<=2;j++)for(const s of [-1,1])box(x+s*.034,.14,z+.094*j,.003,.001,.056,ivory);
+  }
+ }
  return (i,j,x,z)=>{
-  if(!era||j>1||i===0&&j===0||clear(x,z,.24))return false;
-  const random=World.rng(p.name+'block'+i+','+j),factor=random(),edge=j===1||j===0;
-  if(factor>(edge?.15:.27)+era*.033||era===1&&factor>.09)return false;
+  const r=Math.hypot(x,z);
+  if(r<.95||clear(x,z,.24))return false;
+  const random=World.rng(p.name+'block'+i+','+j),factor=random(),edge=j>=0;
+  if(year>=1990&&i===3&&j===0){
+   box(x,.024,z,.39,.005,.39,'#76726b');box(x,.028,z-.061,.33,.111,.193,ivory);
+   box(x,.062,z+.037,.28,.05,.01,ocean);box(x,.114,z+.037,.337,.018,.02,'#df633e');
+   for(let n=-4;n<=4;n++){box(x+n*.039,.03,z+.119,.002,.001,.087,ivory);if(n%3)box(x+n*.039+.016,.03,z+.121,.024,.021,.054,n%2?ocean:amber)}return count('obchody');
+  }
+  if(year<1918)return false;
+  const high=j<=0&&year>=1990&&(factor<.36+(era-3)*.06||i===2&&j===-2);
+  if(!high){
+   if(factor>.68&&i!==2)return false;
+   const panel=year>=1946&&(factor>.31||r>1.49||j===1),floors=panel?6+Math.floor(random()*4):3+Math.floor(random()*2);
+   const tint={north:'#a26046',latin:'#e7b771',west:'#d9b685',east:'#c1d9d4',pacific:'#f1e7cf',europe:'#c4bcb0',africa:'#d08c53'}[region];
+   const w=panel?.353:.282,h=.038*floors;
+   box(x,.024,z,w,h,.173,panel?tint:ivory);box(x,.024+h,z,w+.01,.013,.184,silver);
+   for(let n=0;n<floors;n++)for(const s of [-1,1]){
+    const y=.035+n*.038,v=z+s*.088;
+    box(x,y,v,w-.024,.018,.006,ocean);
+    if(panel)for(let k=-3;k<=3;k++)box(x+k*.043,y,v,.012,.02,.008,tint);
+    box(x+w*.29,y-.008,v,.089,.009,.034,ivory);
+   }
+   if(panel){box(x-.089,.025,z+.09,.048,h,.026,'#ba6147');tree(x+.129,z+.14)}
+   else{cyl(x-.123,.024,z+.055,.087,h+.052,ivory);box(x,.024+h,z,.127,.047,.107,ivory)}
+   return count(panel?'sídliště':'moderna');
+  }
+  count('věže');
   const round=era>=4&&random()>.32,glass=era>=3,accent=random()>.36?mint:amber;
   const hue=glass?['#1d5e75','#468595','#275272','#487185'][Math.floor(random()*4)]:['#aa6c51','#a49683','#b5a080'][era];
   const storeys=Math.floor((edge?.6:1)*(3+era*(.85+1.6*random()))),floor=.042,top=.063+storeys*floor;

@@ -3,7 +3,7 @@
 globalThis.makeVehicle=function(scene,{l,points,reverse},kit){
  const T=THREE,pi=Math.PI,G=Transport,kind=Economy.family[l.vehicle],ink='#172634',coal='#232426',gold='#ecb045',rim='#b68245',white='#ffefc9',red='#c63524',glass='#244757',blue='#116271',glow='#fff9b1';
  const train=kind==='train',tram=kind==='tram',plane=kind==='plane',ship=kind==='ship',truck=kind==='truck',rail=train||tram;
- const units=[],cloud=[],moving=[];
+ const units=[],moving=[];
  function unit(offset){const {part:B,finish,root}=kit(scene);root.scale.setScalar(.001);units.push({offset,root});
   const C=(x,y,z,d,h,c,r=0,rx=0)=>B(x,y,z,d,h,d,c,0,r,'cyl',rx);
   function wheels(xs,r){for(const x of xs)for(const s of [-1,1]){
@@ -13,6 +13,12 @@ globalThis.makeVehicle=function(scene,{l,points,reverse},kit){
    B(0,43,0,w+2,3,49,gold);B(0,65,0,w+7,7,52,ink);B(0,70,0,w,4,43,'#49515a');
    for(let s of [-1,1]){for(let i=0;i<h;i++)B((i-(h-1)/2)*(w-9)/h,53,s*23,(w-9)/h-4,15,2,i%3?glass:glow);
     B(s*w/2,52,0,3,16,36,glass);B(w/2+2,32,s*15,4,7,7,glow)}
+   for(const s of [-1,1]){
+    B(0,39,s*24,w,2,2,rim);B(0,61,s*24,w,2,2,rim);
+    B(s*(w/2-9),35,0,2,27,51,ink);B(s*(w/2+3),21,0,9,5,12,coal);
+    for(let i=0;i<h;i++)B((i-(h-1)/2)*(w-9)/h,56,s*24,(w-9)/h-3,1.3,1,rim);
+   }
+   for(let j=-2;j<=2;j++)C(j*19,73,0,7,5,rim);
    wheels([-w*.32,w*.32],11);
   }
   if(!['bus','truck','train','tram','plane','ship'].includes(l.vehicle))modernVehicle({id:l.vehicle,kind,B,C,wheels,offset,kit,root,moving});
@@ -26,9 +32,34 @@ globalThis.makeVehicle=function(scene,{l,points,reverse},kit){
    C(77,54,0,40,9,ink,pi/2);C(83,54,0,12,5,gold,pi/2);C(57,86,0,15,36,coal);C(57,103,0,22,6,rim);
    C(-2,79,0,21,21,rim);C(25,77,0,17,14,red);B(-56,52,0,52,47,51,'#155447');B(-56,77,0,54,7,55,gold);B(-56,83,0,65,7,62,ink);
    for(const s of [-1,1]){B(-55,63,s*26,28,21,2,glow);B(-56,63,s*28,3,22,2,ink);B(87,32,s*17,6,8,9,glow);B(87,21,s*18,16,6,7,ink)}
+   for(const s of [-1,1]){
+    B(19,63,s*24,109,2,2,rim);B(-56,43,s*27,31,9,2,ink);
+    for(let j=-1;j<2;j++)B(-56+j*6,43,s*28,3,5,1,gold);
+    for(let j=0;j<7;j++)C(-25+j*15,62,s*23,2,10,rim);
+    for(let j=0;j<3;j++)B(-78,15+j*6,s*29,12,2,6,rim);
+    B(46,27,s*24,24,10,8,ink);B(24,22,s*29,38,3,3,white);
+   }
+   C(74,77,0,14,15,ink,pi/2);C(82,77,0,10,2,glow,pi/2);
+   for(let i=0;i<12;i++){const a=i*pi/6;C(82,54+16*Math.sin(a),16*Math.cos(a),2.6,3,rim,pi/2)}
    wheels([-57,-19,19],18);wheels([52,72],10);
    for(const s of [-1,1]){const rod=kit(root);rod.part(-19,18,s*29,91,5,4,'#e1ccac');const bar=rod.finish();moving.push(t=>bar.position.set(Math.sin(t*12)*8,Math.cos(t*12)*8,0))}
-   for(let j=0;j<13;j++){const f=new T.Mesh(new T.DodecahedronGeometry(1),new T.MeshLambertMaterial({transparent:true,depthWrite:false,color:'#f0e2d4'}));scene.add(f);cloud.push(f)}
+   // Světlá pára a tmavší saze místo samostatných hranatých obláčků.
+   const steam=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{night:{value:0}},
+    vertexShader:`varying vec2 p;varying float age;void main(){p=uv*2.-1.;age=instanceColor.r;vec4 v=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);v.xy+=position.xy*(.046+age*.154);gl_Position=projectionMatrix*v;}`,
+    fragmentShader:`varying vec2 p;varying float age;uniform float night;void main(){float f=length(p)+.08*sin(p.x*11.+age*15.)*cos(p.y*8.);vec3 c=mix(vec3(.29,.27,.25),vec3(.93,.88,.79),smoothstep(.0,.54,age));gl_FragColor=vec4(c*(1.-.71*night),(1.-smoothstep(.14,1.,f))*.59*(1.-age));
+     #include <colorspace_fragment>
+    }`});
+   const plume=new T.InstancedMesh(new T.PlaneGeometry(),steam,25);plume.frustumCulled=false;scene.add(plume);
+   const mat=new T.Matrix4(),col=new T.Color(),origin=new T.Vector3();
+   moving.push(time=>{
+    plume.visible=root.visible;steam.uniforms.night.value=TB.view.night;
+    for(let j=0;j<plume.count;j++){
+     const a=(time*.76+j/plume.count)%1;
+     origin.set(.057-a*.29+.013*Math.sin(a*16+j),.106+a*.19,.018*Math.sin(a*12+j)).applyQuaternion(root.quaternion).add(root.position);
+     plume.setMatrixAt(j,mat.makeTranslation(origin.x,origin.y,origin.z));plume.setColorAt(j,col.setRGB(a,0,0));
+    }
+    plume.instanceMatrix.needsUpdate=plume.instanceColor.needsUpdate=true;
+   });
   }else if(tram){coach(165,9,red);B(0,75,0,92,7,32,white);for(const s of [-1,1]){B(0,91,s*8,57,3,3,ink,0,.48);B(0,116,s*8,57,3,3,ink,0,-.48)}B(-26,129,0,6,3,45,ink)}
   else if(truck){B(0,19,0,140,10,44,ink);B(37,34,0,37,29,43,red);B(37,52,0,34,18,40,glass);B(37,63,0,42,6,47,gold);B(62,34,0,23,22,32,red);B(74,34,0,3,17,23,ink);wheels([-44,49],12);
    B(-27,32,0,85,23,46,wood());for(const x of [-66,-27,11])B(x,33,0,4,26,48,ink);
@@ -50,7 +81,7 @@ globalThis.makeVehicle=function(scene,{l,points,reverse},kit){
    const shade=new T.Mesh(new T.CircleGeometry(1,18),new T.MeshBasicMaterial({color:0x101b2c,transparent:true,opacity:.36,depthWrite:false}));
    shade.rotation.x=-pi/2;shade.position.y=2;shade.scale.set(train?94:69,34,1);root.add(shade);
   }
-  if(!offset&&train){
+  if(!offset&&!ship&&!plane){
    const beam=new T.Mesh(new T.ConeGeometry(34,158,20,1,true),new T.MeshBasicMaterial({color:0xffe6a1,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:0}));
    beam.rotation.z=1.44;beam.position.set(165,24,0);root.add(beam);moving.push(()=>beam.material.opacity=TB.view.night*.105);
   }
@@ -59,8 +90,8 @@ globalThis.makeVehicle=function(scene,{l,points,reverse},kit){
  unit(0);if(train){unit(.173);unit(.335)}
  const lengths=[0];for(let i=1;i<points.length;i++)lengths.push(lengths[i-1]+G.dist(points[i-1],points[i]));const size=lengths.at(-1);
  function pose(root,d,dir){let i=1;while(i<points.length-1&&lengths[i]<d)i++;
-  const a=points[i-1],b=points[i],span=Math.max(1e-6,lengths[i]-lengths[i-1]),q=G.point(a,b,(d-lengths[i-1])/span);
-  root.position.set(q.x,q.y+(rail?.011:0),q.z);root.rotation.set(0,Math.atan2(dir*(a.z-b.z),dir*(b.x-a.x)),dir*Math.atan2(b.y-a.y,span),'YXZ');
+  const a=points[i-1],b=points[i],span=Math.max(1e-6,lengths[i]-lengths[i-1]),q=(d-lengths[i-1])/span;
+  root.position.set(a.x+(b.x-a.x)*q,a.y+(b.y-a.y)*q+(rail?.011:0),a.z+(b.z-a.z)*q);root.rotation.set(0,Math.atan2(dir*(a.z-b.z),dir*(b.x-a.x)),dir*Math.atan2(b.y-a.y,span),'YXZ');
   root.visible=!(a.form==='tunnel'&&b.form==='tunnel');
  }
  return time=>{
@@ -68,9 +99,5 @@ globalThis.makeVehicle=function(scene,{l,points,reverse},kit){
   for(const {offset,root} of units){if(t>1)root.visible=false;else pose(root,size*t-offset*dir,dir)}
   for(const update of moving)update(time);const engine=units[0].root;
   if(ship)engine.rotation.x=Math.sin(time*2)*.048;
-  for(let j=0;j<cloud.length;j++){
-   const f=cloud[j],age=(time*.69+j/cloud.length)%1;f.visible=engine.visible;
-   f.position.set(.057-age*.26,.105+age*.16,.011*Math.sin(age*12)).applyQuaternion(engine.quaternion).add(engine.position);f.scale.setScalar(.013+age*.047);f.material.opacity=.78*(1-age);
-  }
  };
 };

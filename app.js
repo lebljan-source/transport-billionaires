@@ -6,23 +6,34 @@ async function start(){
  renderer.setClearColor(0x040d20);renderer.autoClear=false;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,1,110000),planet=await makePlanet(scene),{u}=planet;
  const homeDist=()=>R*(Math.sqrt(1+1/(Math.tan(21*rad)*.84*Math.min(1,innerWidth/innerHeight))**2)-1);
- function resize(){renderer.setPixelRatio(Math.min(1.65,devicePixelRatio,Math.sqrt(2350000/(innerWidth*innerHeight))));renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
+ const graphics=Graphics.setup(resize);
+ function resize(){const q=graphics.current;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.09;
+  renderer.setPixelRatio(Math.min(q.ratio,devicePixelRatio,Math.sqrt(q.pixels/(innerWidth*innerHeight))));renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
  resize();addEventListener('resize',resize);
  const view={lat:28,lon:24,d:homeDist(),yaw:0,tilt:0,night:0},goal={...view};
  let season=1,selected=null,local=null,flight=null,mode='home',last=0;
- function axes({lat,lon}){const a=lat*rad,b=lon*rad,up=new V(Math.cos(a)*Math.cos(b),Math.sin(a),-Math.cos(a)*Math.sin(b)),east=new V(-Math.sin(b),0,-Math.cos(b));return {up,east,south:new V().crossVectors(east,up)}}
+ function axes({lat,lon},basis={up:new V(),east:new V(),south:new V()}){
+  const a=lat*rad,b=lon*rad;
+  basis.up.set(Math.cos(a)*Math.cos(b),Math.sin(a),-Math.cos(a)*Math.sin(b));
+  basis.east.set(-Math.sin(b),0,-Math.cos(b));basis.south.crossVectors(basis.east,basis.up);return basis;
+ }
+ const basis=axes(view),back=new V(),target=new V(),projected=new V();
  const pins=[get('Praha'),...places.filter(p=>p.name!=='Praha')].map(p=>({p,n:axes(p).up,el:null}));
- let labelKey='';
+ const used=Array.from({length:16},()=>({x:0,y:0,b:0}));
+ let labelKey=false,w=0,h=0,lat,lon,yaw,tiltAt,dAt,atlasYear=1900;
  function labels(){
-  const key=[innerWidth,innerHeight,...['lat','lon','yaw','tilt','d'].map(k=>view[k].toFixed(6))].join(':');
-  if(key===labelKey)return;labelKey=key;
-  const used=[],w=innerWidth,h=innerHeight;
+  const y=Economy.year(api.game);
+  if(view.d>19&&atlasYear!==y){planet.relight(y);atlasYear=y;labelKey=false}
+  if(labelKey&&w===innerWidth&&h===innerHeight&&lat===view.lat&&lon===view.lon&&yaw===view.yaw&&tiltAt===view.tilt&&dAt===view.d)return;
+  w=innerWidth;h=innerHeight;lat=view.lat;lon=view.lon;yaw=view.yaw;tiltAt=view.tilt;dAt=view.d;labelKey=true;
+  let count=0;
   for(const pin of pins){const {p,n}=pin;
-   let show=view.d>19&&used.length<(view.d>8500?7:16)&&n.dot(camera.position)>R+Math.min(700,view.d*.08)&&(!(!p.pop&&view.d>4200))&&(view.d<4000||p.pop>4500000||p.name==='Praha');
+   let show=view.d>19&&count<(view.d>8500?7:16)&&n.dot(camera.position)>R+Math.min(700,view.d*.08)&&(!(!p.pop&&view.d>4200))&&(!p.pop||Chronicle.population(p,atlasYear)>(view.d<4000||p.name==='Praha'?0:atlasYear<1950?1200000:4500000));
    let x,y,b;
-   if(show){const q=n.clone().multiplyScalar(R).project(camera);x=(q.x+1)*w/2;y=(1-q.y)*h/2;b=x+29+p.name.length*8.6;
-    show=q.z<1&&x>18&&b<w-18&&y>(w<=820?175:w<=1300?139:109)&&y<h-(w<610?170:118)&&!(b>w-100&&Math.abs(y-h*.5)<100)&&!used.some(a=>Math.abs(y-a.y)<(view.d>8500?59:36)&&x<a.b+24&&b>a.x-24)}
-   if(show){used.push({x,y,b});if(!pin.el){const e=document.createElement('button');e.className='pin'+(p.pop?'':' ind')+(p.name==='Praha'?' fav':'');e.textContent=p.name;e.onclick=()=>fly(p);pin.el=e;$('pins').append(e)}
+   if(show){const q=projected.copy(n).multiplyScalar(R).project(camera);x=(q.x+1)*w/2;y=(1-q.y)*h/2;b=x+29+p.name.length*8.6;
+    show=q.z<1&&x>18&&b<w-18&&y>(w<=820?175:w<=1300?139:109)&&y<h-(w<610?170:118)&&!(b>w-100&&Math.abs(y-h*.5)<100);
+    for(let i=0;show&&i<count;i++){const a=used[i];if(Math.abs(y-a.y)<(view.d>8500?59:36)&&x<a.b+24&&b>a.x-24)show=false}}
+   if(show){const a=used[count++];a.x=x;a.y=y;a.b=b;if(!pin.el){const e=document.createElement('button');e.className='pin'+(p.pop?'':' ind')+(p.name==='Praha'?' fav':'');e.textContent=p.name;e.onclick=()=>fly(p);pin.el=e;$('pins').append(e)}
     pin.el.style.left=x+'px';pin.el.style.top=y+'px';
    }else if(pin.el){pin.el.remove();pin.el=null}
   }
@@ -55,7 +66,7 @@ async function start(){
  canvas.onpointerdown=e=>{cancel();canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e)};
  canvas.onpointermove=e=>{const prev=fingers.get(e.pointerId);if(!prev)return;const dx=e.x-prev.x,dy=e.y-prev.y,was=fingers.size===2?pair():null;fingers.set(e.pointerId,e);
   if(was){const now=pair();zoom((was[0]+1)/(now[0]+1));goal.yaw+=now[1]-was[1];return}
-  if(e.buttons===2||e.shiftKey){goal.yaw-=dx*.006;goal.tilt=clamp(goal.tilt+dy*.004,-.55,.28);return}
+  if(e.buttons===2||e.shiftKey){goal.yaw-=dx*.006;goal.tilt=clamp(goal.tilt+dy*.004,-.55,.49);return}
   const speed=goal.d*.79/innerHeight,a=goal.yaw;
   const p=offset(goal,(-dx*Math.cos(a)-dy*Math.sin(a))*speed,(dx*Math.sin(a)-dy*Math.cos(a))*speed);
   goal.lat=clamp(p.lat,-88.9,88.9);goal.lon=p.lon;mode='';
@@ -63,35 +74,44 @@ async function start(){
  };
  canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>fingers.delete(e.pointerId);
  function text(id,t){if($(id).textContent!==t)$(id).textContent=t}
+ let lastP,lastMode,lastYear,lastLat,lastLon,lastYaw,lastDistance,lastGrowth;
  function ui(){const p=local?.place||selected,close=p&&view.d<120;
+  const year=Economy.year(api.game),growth=p&&api.game.growth[p.id];
+  if(p===lastP&&mode===lastMode&&year===lastYear&&view.lat===lastLat&&view.lon===lastLon&&view.yaw===lastYaw&&view.d===lastDistance&&growth===lastGrowth)return;
+  lastP=p;lastMode=mode;lastYear=year;lastLat=view.lat;lastLon=view.lon;lastYaw=view.yaw;lastDistance=view.d;lastGrowth=growth;
   text('type',(close?(p.pop?'MĚSTO':'PRŮMYSL'):view.d>8300?'PLANETA':'MAPA')+' • '+Economy.year(api.game));
   text('location',close?p.name:mode==='europe'?'Evropa':view.d>8300?'Země':'Krajina');
-  text('info',close?(p.pop?'Obyvatel · '+Economy.population(api.game,p).toLocaleString('cs-CZ'):p.kind.toUpperCase()):Math.abs(view.lat).toFixed(2)+'° '+(view.lat>=0?'s. š.':'j. š.')+'   /   '+Math.abs(view.lon).toFixed(2)+'° '+(view.lon>=0?'v. d.':'z. d.'));
+  text('history',close&&p.pop?Monuments.note(p,year):'');
+  text('info',close?(p.pop?((year>2020?'Scénář':growth?'Herní odhad':Chronicle.series(p).some(v=>v.year===year&&!v.estimate)?'Sčítání':'Odhad')+' · '+Economy.population(api.game,p).toLocaleString('cs-CZ')+' obyv.'):p.kind.toUpperCase()):Math.abs(view.lat).toFixed(2)+'° '+(view.lat>=0?'s. š.':'j. š.')+'   /   '+Math.abs(view.lon).toFixed(2)+'° '+(view.lon>=0?'v. d.':'z. d.'));
   $('north').firstChild.style.transform=`rotate(${view.yaw}rad)`;
   for(const b of $('dock').children)b.classList.toggle('active',b.id===mode);
  }
  const api=window.TB={view,goal,fly,renderer,scene,camera,planet,get local(){return local},get stable(){return !flight&&Math.abs(view.d-goal.d)<goal.d*.005&&Math.abs(view.night-goal.night)<.005&&Math.abs(view.yaw-goal.yaw)<.003&&Math.abs(view.tilt-goal.tilt)<.003&&distance(view,goal)<view.d*.003}};
  api.game=Transport.create();const ops=makeOperations(api,canvas),company=makeCompany(api,ops);api.audio=makeSound(api.game);let revision=-1,arcs;
+ const lerp=(a,b,k)=>Math.abs(a-b)<1e-10?b:a+(b-a)*k,smooth=x=>x*x*(3-2*x);
+ function nearby(){for(let i=0;i<places.length;i++)if(distance(places[i],view)<3.3)return places[i]}
  function draw(t){
-  const dt=Math.min(.09,(t-last)*.001);last=t;const lerp=(a,b,k)=>a+(b-a)*k,k=1-Math.exp(-dt*11);
-  if(flight){const {start,from,peak,duration}=flight,a=clamp((t-start)/duration,0,1),smooth=x=>x*x*(3-2*x),v=smooth(a),mid=.01+.98*Math.log(peak/from.d)/Math.max(.001,Math.log(peak/from.d)+Math.log(peak/goal.d));
+  graphics.frame(t);
+  const dt=Math.min(.09,(t-last)*.001);last=t;const k=1-Math.exp(-dt*11);
+  if(flight){const {start,from,peak,duration}=flight,a=clamp((t-start)/duration,0,1),v=smooth(a),mid=.01+.98*Math.log(peak/from.d)/Math.max(.001,Math.log(peak/from.d)+Math.log(peak/goal.d));
    const travel=smooth(clamp((a-mid*.56)/.44,0,1));view.lat=lerp(from.lat,goal.lat,travel);view.lon=wrap(from.lon+wrap(goal.lon-from.lon)*travel);
    view.d=a<mid?from.d*(peak/from.d)**smooth(a/mid):peak*(goal.d/peak)**smooth((a-mid)/(1-mid));view.yaw=lerp(from.yaw,goal.yaw,v);view.tilt=lerp(from.tilt,goal.tilt,v);if(a===1)flight=null;
-  }else{for(let key of ['lat','yaw','tilt'])view[key]=lerp(view[key],goal[key],k);view.d*=(goal.d/view.d)**k;view.lon=wrap(view.lon+wrap(goal.lon-view.lon)*k)}
+  }else{view.lat=lerp(view.lat,goal.lat,k);view.yaw=lerp(view.yaw,goal.yaw,k);view.tilt=lerp(view.tilt,goal.tilt,k);view.d*=(goal.d/view.d)**k;view.lon=wrap(view.lon+wrap(goal.lon-view.lon)*k)}
   view.night=lerp(view.night,goal.night,k*.44);
-  const {up,east,south}=axes(view),a=view.yaw,tilt=clamp(.99*clamp(Math.log(58/view.d)/2.65,0,1)+view.tilt,0,1.26),back=south.clone().multiplyScalar(Math.cos(a)).addScaledVector(east,Math.sin(a));
-  const target=up.clone().multiplyScalar(R);camera.position.copy(target).addScaledVector(up,Math.cos(tilt)*view.d).addScaledVector(back,Math.sin(tilt)*view.d);camera.up.copy(back).negate().multiplyScalar(Math.cos(tilt)).addScaledVector(up,Math.sin(tilt));camera.lookAt(target);camera.near=Math.max(.006,view.d*.018);camera.updateProjectionMatrix();camera.updateMatrixWorld();
-  const angle=.76-view.night*2.13;
+  const {up,east,south}=axes(view,basis),a=view.yaw,tilt=clamp(.99*clamp(Math.log(58/view.d)/2.65,0,1)+view.tilt,0,1.48);back.copy(south).multiplyScalar(Math.cos(a)).addScaledVector(east,Math.sin(a));
+  target.copy(up).multiplyScalar(R);camera.position.copy(target).addScaledVector(up,Math.cos(tilt)*view.d).addScaledVector(back,Math.sin(tilt)*view.d);camera.up.copy(back).negate().multiplyScalar(Math.cos(tilt)).addScaledVector(up,Math.sin(tilt));camera.lookAt(target);camera.near=Math.max(.006,view.d*.018);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  const angle=.47+.24*Math.sin(api.game.time/74)-view.night*1.76;
   u.sunDir.value.copy(up).multiplyScalar(Math.sin(angle)).addScaledVector(east,-Math.cos(angle)*.92).addScaledVector(south,-Math.cos(angle)*.39).normalize();u.dist.value=view.d;u.time.value=t*.001;u.winter.value=season===3?1:0;
   ops.step(dt);company.update();api.audio.update();
+  if(local?.place?.pop&&local.scene.userData.urbanYear!==Economy.year(api.game)){local.dispose();local=null}
   if(revision!==api.game.version){revision=api.game.version;arcs?.dispose();arcs=Workshop.atlas(scene,api.game,axes);local?.dispose();local=null}
-  arcs.draw(view.d);renderer.clear();
-  if(window.makeLocal&&view.d<50){const p=selected&&distance(view,selected)<14?selected:places.find(p=>distance(p,view)<3.3);
-   if(!local||p&&p!==local.place||distance(view,local.origin)>6&&!p||local.season!==season){local?.dispose();local=makeLocal(p,view,season,planet)}
+  arcs.draw(view.d);
+  if(window.makeLocal&&view.d<50){const p=selected&&distance(view,selected)<14?selected:nearby();
+   if(!local||p&&p!==local.place||distance(view,local.origin)>6&&!p||local.season!==season||local.quality!==graphics.current){local?.dispose();local=makeLocal(p,view,season,planet,graphics.current)}
   }else if(local){local.dispose();local=null}
-  if(!local||view.d>10)renderer.render(scene,camera);
-  if(local){renderer.clearDepth();local.draw(renderer,view,tilt,t*.001)}
-  if(!local||labelKey){labels();if(local&&view.d<19)labelKey=""}ui();ops.labels();if($('load').style.display!=='none')$('load').style.display='none';requestAnimationFrame(draw);
+  if(!local||view.d>10){planet.lod(view.d,graphics.current);renderer.clear();renderer.render(scene,camera)}
+  if(local){local.draw(renderer,view,tilt,t*.001)}
+  if(!local||labelKey){labels();if(local&&view.d<19)labelKey=false}ui();ops.labels();if($('load').style.display!=='none')$('load').style.display='none';requestAnimationFrame(draw);
  }
  requestAnimationFrame(draw);
 }

@@ -22,6 +22,15 @@ globalThis.modernVehicle=function({id,kind,B,C,wheels,offset,kit,root,moving}){
   B(0,31,0,length,32,49,snow);B(0,48,0,length+1,19,51,navy);B(0,62,0,length,10,49,snow);B(0,26,0,length+1,9,52,paint);
   if(rapid&&!offset){ball(77,33,0,108,44,51,snow);B(85,51,0,39,7,42,navy,0,-.37)}
   if(['electric','trolley','low'].includes(id)){B(0,78,0,49,4,5,navy,0,.4);B(0,96,0,49,4,5,navy,0,-.4)}
+  if(rail){
+   for(const s of [-1,1]){
+    B(0,37,s*25,length,2,2,paint);
+    for(let k=-2;k<=2;k++)B(k*21,49,s*26,13,9,1,k===1?glow:navy);
+    if(!rapid)B(s*51,69,0,27,6,33,navy);
+    else B(0,11,s*22,length,3,5,aqua);
+   }
+   if(id==='diesel')for(let j=-4;j<=4;j++)B(j*6,70,0,2,6,40,navy);
+  }
   if(!rapid)wheels([-length*.33,length*.33],12);else B(0,12,0,length,9,48,navy);
   for(const s of [-1,1]){B(length/2+(rapid&&!offset?44:0),33,s*15,6,6,7,glow);for(let j=-3;j<=3;j++)B(j*length/8,48,s*26,3,20,2,snow)}
  }

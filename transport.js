@@ -154,7 +154,7 @@ globalThis.Transport=(()=>{
  }
  function tick(s,dt){
   s.time+=dt;
-  for(const bin of Object.values(s.stocks))for(const c in bin)if(!products.includes(c))bin[c]=Math.min(180,bin[c]+dt*(c===mail?1.7:3.4));
+  for(const key in s.stocks){const bin=s.stocks[key];for(const c in bin)if(!products.includes(c))bin[c]=Math.min(180,bin[c]+dt*(c===mail?1.7:3.4))}
   for(const l of s.lines){let left=dt;
    while(left>0){
     if(l.wait>0){const t=Math.min(l.wait,left);l.wait-=t;left-=t;if(!l.wait)load(s,l)}

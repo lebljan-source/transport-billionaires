@@ -34,10 +34,16 @@ globalThis.Economy=(()=>{
   return Math.ceil(fleet[v][4]*(v==='tube'?.009:.004)*(1+worn*worn)*(year(s)>=2070&&family[v]==='ship'?.65:1))}
  function renew(s,l){const n=fleet[l.vehicle][4];if(!s.lines.includes(l)||s.cash<n||!age(s,l))return false;
   book(s,'investment',n);l.born=s.month;l.duration=l.base;return true}
- function value(s){const sum=(list,fn)=>list.reduce((v,x)=>v+fn(x),0);
-  const property=sum(s.stops,x=>Transport.stopTypes[x.kind][1])+sum(s.edges,e=>e.cost)+sum(s.lines,l=>l.fee)+(s.port?launchCost:0);
-  return s.cash-s.debt+Math.round(.8*property+sum(s.lines,l=>fleet[l.vehicle][4]*Math.max(.05,.9-age(s,l)/life(l.vehicle)*.8)))}
- const population=(s,p)=>p.pop+(s.growth[p.id]||0),district=(s,p)=>Math.min(4,Math.floor((s.growth[p.id]||0)/Math.max(1,p.pop*.05)));
+ function value(s){
+  let stops=0,edges=0,fees=0,cars=0;
+  for(const x of s.stops)stops+=Transport.stopTypes[x.kind][1];
+  for(const e of s.edges)edges+=e.cost;
+  for(const l of s.lines){fees+=l.fee;cars+=fleet[l.vehicle][4]*Math.max(.05,.9-age(s,l)/life(l.vehicle)*.8)}
+  return s.cash-s.debt+Math.round(.8*(stops+edges+fees+(s.port?launchCost:0))+cars);
+ }
+ if(typeof module!=='undefined'&&module.exports)require('./chronicle');
+ const base=(s,p)=>Chronicle.population(p,year(s));
+ const population=(s,p)=>base(s,p)?base(s,p)+(s.growth[p.id]||0):0,district=(s,p)=>Math.min(4,Math.floor((s.growth[p.id]||0)/Math.max(1,base(s,p)*.05)));
  // Regions are a coarse game geography, used only for the space contract.
  function region(p){return p.lon< -30?(p.lat>12?'Severní Amerika':'Jižní Amerika'):p.lon>110&&p.lat< -9?'Oceánie':p.lon<40&&p.lat>35?'Evropa':p.lon<52&&p.lat<36?'Afrika':'Asie'}
  function space(s,id){const a=Transport.stop(s,id);if(s.port||year(s)<2120||s.cash<launchCost||a?.kind!=='air'||!Transport.place(a.pid).pop)return false;
@@ -63,7 +69,7 @@ globalThis.Economy=(()=>{
   for(const l of s.lines){const cost=running(s,l);l.spent+=cost;book(s,'run',cost)}
   book(s,'interest',Math.ceil(s.debt*.005));s.past.unshift(s.book);s.past.length=Math.min(12,s.past.length);s.book=empty();
   for(const [id,n] of Object.entries(s.service)){const p=Transport.place(id),d=district(s,p);
-   s.growth[id]=Math.min(p.pop*2,(s.growth[id]||0)+Math.ceil(Math.min(n*2,p.pop*.001)));if(d!==district(s,p))s.version++}
+   s.growth[id]=Math.min(p.pop*2,(s.growth[id]||0)+Math.ceil(Math.min(n*2,base(s,p)*.001)));if(d!==district(s,p))s.version++}
   s.service={};s.month++;
   if(s.month%12===0){s.years.unshift(s.annual);s.annual=empty()}
   for(const l of s.lines)l.duration=l.base*(1+Math.min(1.5,Math.max(0,age(s,l)/life(l.vehicle)-1)*.5));

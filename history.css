@@ -1,0 +1,7 @@
+#history{white-space:pre-line;font:500 13px/1.45 system-ui;color:#f5e6bf;max-width:min(330px,30vw)}
+#history:empty{display:none}
+footer section:has(#history:not(:empty)){background:linear-gradient(100deg,#071d2de8,#0a2031ad);border-left:3px solid var(--mint);padding:10px 15px;border-radius:4px 14px 14px 4px;gap:2px}
+footer section:has(#history:not(:empty)) #type{display:none}
+@media(max-width:1000px){#history{font-size:11px;max-width:210px}}
+@media(max-width:600px){#history{max-width:242px}footer section:has(#history:not(:empty)){padding:5px 10px}}
+@media(max-height:460px){#history{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}}

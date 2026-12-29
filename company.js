@@ -82,13 +82,14 @@ globalThis.makeCompany=function(api,ops){
    ['Výborně! Už vyděláváš. Teď zkus vézt poštu.','Hotovo',()=>coach=false]];
   const [msg,label,fn]=instructions[stage];$('task').textContent=msg;$('assist').textContent=label;$('assist').onclick=fn;
  }
+ const controls=['build','lines','learn','pace','pause'];let prevMonth=-1;
  function update(){if(!failed&&(version!==s.version||performance.now()-stamp>5000))save();
-  const done=s.month>=E.END,caption=done?'Cíl · 2150':date(s.month),name=P.names[profile]+(failed?' ⚠':'');
-  if($('calendar').textContent!==caption)$('calendar').textContent=caption;
+  const done=s.month>=E.END,name=P.names[profile]+(failed?' ⚠':'');
+  if(prevMonth!==s.month){prevMonth=s.month;$('calendar').textContent=done?'Cíl · 2150':date(s.month)}
   if($('player').textContent!==name)$('player').textContent=name;
-  for(const id of ['build','lines','learn','pace','pause'])if($(id).disabled!==done)$(id).disabled=done;
+  for(const id of controls)if($(id).disabled!==done)$(id).disabled=done;
   if(done&&!finished){finished=true;coach=false;ops.reset();save();if(!office.open||tab!==3)open(0)}
-  $('coach').hidden=!coach;if(coach)guide();
+  if($('coach').hidden===coach)$('coach').hidden=!coach;if(coach)guide();
  }
  return {update};
 };
