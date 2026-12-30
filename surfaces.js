@@ -108,7 +108,7 @@ globalThis.Surfaces=(()=>{
      ${mode==='window'?`
       vec2 edge=abs(pane-.5);float frame=max(smoothstep(.39,.48,max(edge.x,edge.y)),1.-smoothstep(.014,.054,min(edge.x,abs(pane.y-.65))));
       float blind=.78+.22*smoothstep(.09,.36,edge.x)+.07*sin(46.*pane.x);
-      totalEmissiveRadiance=darkness*diffuseColor.rgb*vec3(2.32,1.43,.93)*blind*(1.-frame);
+      totalEmissiveRadiance=darkness*diffuseColor.rgb*vec3(.86,.64,.47)*blind*(1.-frame);
       diffuseColor.rgb=mix(vec3(.034,.079,.12),vec3(.21,.173,.123),frame);
       roughnessFactor+=.52*frame;
      `:''}`)

@@ -22,3 +22,9 @@
 @media(max-width:365px){#finance button,#companyBar button,#dock button{padding:0 5px}#companyBar button{font-size:12px}#finance{gap:0}#cash{max-width:96px;white-space:normal;text-align:center}}
 @media(max-height:500px){#finance{left:10px;transform:none;right:auto}#brand{display:none}header{justify-content:flex-end}#coach:not([hidden]){top:100px}#receipt{top:57px;left:auto;right:10px;transform:none}}
 @media(prefers-reduced-motion:reduce){#guide polyline{animation:none}}
+
+.cenik{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;background:#68f2cf10;color:var(--mint);border:1px solid #68f2cf40;padding:11px 12px;border-radius:12px;margin:6px 0 12px;font-size:14px;font-variant-numeric:tabular-nums}
+#quote{white-space:pre-line;line-height:1.55}#quote::first-line{color:var(--mint);font-weight:700}#priceMode{margin:7px 0}#desk .row b{text-align:right;font-variant-numeric:tabular-nums}
+#bankovniAkce button{flex:1 1 190px}#office{scrollbar-color:#68f2cf66 transparent;scrollbar-width:thin}
+#desk:has(.cenik) .row{padding-block:3px}#desk:has(.cenik) h3{margin-top:10px;padding-top:7px}
+#desk:has(.cenik) p{font-size:14px;line-height:1.42}#closeOffice{min-width:40px;min-height:40px}

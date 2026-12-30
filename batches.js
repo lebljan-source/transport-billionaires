@@ -1,11 +1,12 @@
 'use strict';
 // Keep one draw per geometry/material. Spatial tiles are contiguous ranges,
 // not separate meshes. Only upload new buffers if the visible tile set changes.
-globalThis.makeBatches=function(scene,batches,windowG,modelMat,quality){
+globalThis.makeBatches=function*(scene,batches,windowG,modelMat,quality){
  const T=THREE,frustum=new T.Frustum(),vp=new T.Matrix4(),center=new T.Vector3(),sets=[];
  for(const {g,m,objects} of batches.values()){
+  yield;
   const mesh=new T.InstancedMesh(g,m,objects.length),tiles=new Map();
-  mesh.castShadow=mesh.receiveShadow=m===modelMat;
+  mesh.castShadow=mesh.receiveShadow=m===modelMat||m.userData.foliage===true;
   mesh.frustumCulled=false;scene.add(mesh);
   for(const [mat,color] of objects){
    const e=mat.elements,x=Math.floor(e[12]/.8),z=Math.floor(e[14]/.8),key=x*1024+z;

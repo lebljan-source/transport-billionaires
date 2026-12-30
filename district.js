@@ -19,6 +19,9 @@ globalThis.makeDistrict=function({p,era,box,cyl,spire,put,boxG,cylG,winMat,clear
   for(let n=-3;n<=3;n++){
    const z=n*.47,x=1.645;
    if(clear(x,z,.25))continue;
+   const spans=scene.userData.express??=[];
+   if(spans.length&&Math.abs(spans.at(-1)[1]-z+.235)<.001)spans.at(-1)[1]=z+.235;
+   else spans.push([z-.235,z+.235]);
    box(x,.02,z,.045,.099,.063,silver);box(x,.119,z,.141,.02,.47,'#76726b');
    for(const s of [-1,0,1])box(x+s*.068,.139,z,.004,.009,.47,silver);
    for(let j=-2;j<=2;j++)for(const s of [-1,1])box(x+s*.034,.14,z+.094*j,.003,.001,.056,ivory);
@@ -39,12 +42,18 @@ globalThis.makeDistrict=function({p,era,box,cyl,spire,put,boxG,cylG,winMat,clear
    if(factor>.68&&i!==2)return false;
    const panel=year>=1946&&(factor>.31||r>1.49||j===1),floors=panel?6+Math.floor(random()*4):3+Math.floor(random()*2);
    const tint={north:'#a26046',latin:'#e7b771',west:'#d9b685',east:'#c1d9d4',pacific:'#f1e7cf',europe:'#c4bcb0',africa:'#d08c53'}[region];
-   const w=panel?.353:.282,h=.038*floors;
+   const w=panel?.229+.117*random():.282,h=.038*floors;
+   if(panel&&w<.295){
+    const side=random()>.5?1:-1,wing=x+side*(w*.5-.05);
+    box(wing,.024,z-.126,.095,h*.76,.089,tint);
+    for(let k=0;k<Math.floor(floors*.76);k++)box(wing,.035+.038*k,z-.172,.077,.016,.005,ocean);
+    box(wing,.024+h*.76,z-.126,.102,.008,.097,silver);
+   }
    box(x,.024,z,w,h,.173,panel?tint:ivory);box(x,.024+h,z,w+.01,.013,.184,silver);
    for(let n=0;n<floors;n++)for(const s of [-1,1]){
     const y=.035+n*.038,v=z+s*.088;
     box(x,y,v,w-.024,.018,.006,ocean);
-    if(panel)for(let k=-3;k<=3;k++)box(x+k*.043,y,v,.012,.02,.008,tint);
+    if(panel)for(let k=-3;k<=3;k++)box(x+k*w*.126,y,v,.012,.02,.008,tint);
     box(x+w*.29,y-.008,v,.089,.009,.034,ivory);
    }
    if(panel){box(x-.089,.025,z+.09,.048,h,.026,'#ba6147');tree(x+.129,z+.14)}

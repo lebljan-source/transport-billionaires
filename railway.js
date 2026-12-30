@@ -86,33 +86,54 @@ globalThis.Workshop=(()=>{
   const root=finish();root.rotation.y=ang;root.position.set(a.x,a.y,a.z);
  }
  function approach(a,b){
-  const p=G.place(a.pid),q=G.place(b.pid),ang=Math.atan2(q.lat-p.lat,World.wrap(q.lon-p.lon)*Math.cos(p.lat*World.rad));
+  const p=G.place(a.pid),q=G.place(b.pid),ang=a.dir!=null?pi/2-a.dir*pi/4:Math.atan2(q.lat-p.lat,World.wrap(q.lon-p.lon)*Math.cos(p.lat*World.rad));
   const pts=[];for(let i=0;i<=72;i++){
-   const t=i/72,d=t*2.7,x=a.x+(a.kind==='sea'?-d:Math.cos(ang)*d),z=a.z+(a.kind==='sea'?0:-Math.sin(ang)*d);
+   const t=i/72,d=t*2.7,z=a.z-Math.sin(ang)*d,x=a.kind==='sea'&&p.pop?World.river(p,z):a.x+Math.cos(ang)*d;
    const y=a.kind==='sea'?0:a.kind==='air'?a.y+Math.pow(t,1.3)*1.13:Math.max(.035,World.height(p,x,z)+.017);
    pts.push({x,y,z,form:y&&World.wet(p,x,z)?'bridge':''});
   }return pts;
  }
  function layout(s,p){
-  const stops=s.stops.filter(a=>a.pid===p?.id),edges=s.edges.filter(e=>e.pid===p?.id),runs=[];
+  const stops=s.stops.filter(a=>a.pid===p?.id),edges=s.edges.filter(e=>!e.remote&&e.pid===p?.id),runs=[];
+  for(const e of s.edges.filter(e=>e.remote)){
+   const a=G.stop(s,e.a),b=G.stop(s,e.b);
+   for(const [u,v] of [[a,b],[b,a]])if(u.pid===p?.id)edges.push({a:u.id,kind:e.kind,pid:u.pid,points:approach(u,v)});
+  }
   for(const l of s.lines){const a=G.stop(s,l.a),b=G.stop(s,l.b),reverse=b.pid===p?.id&&l.external;
    if(a.pid!==p?.id&&!reverse)continue;
    const points=l.external?approach(reverse?b:a,reverse?a:b):l.points;
-   runs.push({l,points,reverse});if(l.external&&['road','rail'].includes(a.kind))edges.push({a:reverse?b.id:a.id,pid:p.id,points,kind:a.kind});
+   runs.push({l,points,reverse});if(l.external&&!l.edges.length&&['road','rail'].includes(a.kind))edges.push({a:reverse?b.id:a.id,pid:p.id,points,kind:a.kind});
   }
-  const clear=(x,z,r)=>stops.some(a=>Math.hypot(a.x-x,a.z-z)<r+(a.kind==='air'?(a.id===s.port?.id?.55:.36):.2))||edges.some(e=>G.segment({x,z},e.points[0],e.points.at(-1))<r+.067);
+  const assets=s.assets.filter(a=>a.pid===p?.id);
+  const clear=(x,z,r)=>assets.some(a=>Realty.covers(a,x,z,r))||stops.some(a=>Math.hypot(a.x-x,a.z-z)<r+(a.kind==='air'?(a.id===s.port?.id?.55:.36):.2))||edges.some(e=>G.segment({x,z},e.points[0],e.points.at(-1))<r+.067);
   return {stops,edges,runs,clear};
  }
  function scenery(scene,plan){
   const {part,finish}=kit(scene);for(const e of plan.edges)track(part,e);finish();
   for(const a of plan.stops){const e=plan.edges.find(e=>e.a===a.id||e.b===a.id);
-   terminal(scene,a,a.kind==='sea'?pi/2:e?yaw(e.points[0],e.points.at(-1)):0)}
+   terminal(scene,a,a.dir!=null?(a.kind==='sea'?pi:pi/2)-a.dir*pi/4:a.kind==='sea'?pi/2:e?yaw(e.points[0],e.points.at(-1)):0)}
   const moves=plan.runs.map(r=>makeVehicle(scene,r,kit));return time=>{for(const move of moves)move(time)};
  }
  // Intercity paths are schematic great-circle arcs. Height scales with span.
  function atlas(scene,s,axes){
   const root=new T.Group(),moves=[];scene.add(root);
+  const paths=new Map();
+  for(const e of s.edges.filter(e=>e.remote)){
+   const pts=[];
+   for(let i=1;i<e.nodes.length;i++){
+    const a=e.nodes[i-1],b=e.nodes[i],n=Math.ceil(World.distance(a,b)/4);
+    for(let j=0;j<n;j++)pts.push(axes({lat:a.lat+(b.lat-a.lat)*j/n,lon:a.lon+World.wrap(b.lon-a.lon)*j/n}).up.multiplyScalar(World.R+1));
+   }
+   pts.push(axes(e.nodes.at(-1)).up.multiplyScalar(World.R+1));paths.set(e.id,pts);
+  }
   for(const l of s.lines.filter(l=>l.external)){
+   if(l.edges.some(id=>paths.has(id))){
+    let cursor=l.a;const pts=[];
+    for(const id of l.edges){const e=s.edges.find(e=>e.id===id),forward=e.a===cursor,path=paths.get(id);
+     if(path)pts.push(...(forward?path:[...path].reverse()));cursor=forward?e.b:e.a}
+    const marker=new T.Mesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({color:light,depthTest:false}));root.add(marker);marker.renderOrder=6;
+    moves.push(d=>{marker.position.copy(pts[Math.round(l.t*(pts.length-1))]);marker.visible=marker.position.dot(TB.camera.position)>World.R**2;marker.scale.setScalar(Math.max(.9,d*.0037))});continue;
+   }
    const a=axes(G.place(G.stop(s,l.a).pid)).up,b=axes(G.place(G.stop(s,l.b).pid)).up;
    const normal=new V().crossVectors(a,b).normalize(),angle=a.angleTo(b);
    const at=(t,out=new V())=>out.copy(a).applyAxisAngle(normal,t*angle).multiplyScalar(World.R+2+Math.sin(pi*t)*l.km*.089);
@@ -123,5 +144,5 @@ globalThis.Workshop=(()=>{
   }
   return {draw:d=>{for(const move of moves)move(d)},dispose(){scene.remove(root);root.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})}};
  }
- return {layout,scenery,atlas};
+ return {layout,scenery,atlas,kit};
 })();

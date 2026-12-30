@@ -51,7 +51,7 @@ globalThis.makeAir=function(scene,clock,noise,season,quality){
    vec3 bright(vec2 d){return max(vec3(0.),texture2D(image,v+d*px).rgb-.48);}
    void main(){gl_FragColor=vec4(.25*(bright(vec2(1,1))+bright(vec2(-1,1))+bright(vec2(1,-1))+bright(vec2(-1,-1))),1.);}`});
  const mix=new T.ShaderMaterial({vertexShader,uniforms,fragmentShader:`varying vec2 v;uniform sampler2D image,halo;uniform float night;
-   void main(){vec3 c=texture2D(image,v).rgb+night*(texture2D(halo,v,1.).rgb*.72+texture2D(halo,v,2.8).rgb*.85);
+   void main(){vec3 c=texture2D(image,v).rgb+night*(texture2D(halo,v,1.).rgb*.32+texture2D(halo,v,2.8).rgb*.19);
     gl_FragColor=vec4(c,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

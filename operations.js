@@ -1,80 +1,196 @@
 'use strict';
 globalThis.makeOperations=function(api,canvas){
- const G=Transport,s=api.game,$=id=>document.getElementById(id),money=v=>v.toLocaleString('cs-CZ')+' Kč',km=v=>v.toLocaleString('cs-CZ',{maximumFractionDigits:2})+' km';
+ const G=Transport,s=api.game,$=id=>document.getElementById(id),money=v=>Ceny.castka(v,Economy.year(s)),km=v=>v.toLocaleString('cs-CZ',{maximumFractionDigits:2})+' km';
  const ray=new THREE.Raycaster(),svg=$('guide').firstElementChild,dialog=$('dispatch');
- const tools={road:'Silnice',rail:'Koleje',busStop:'Zastávka',station:'Nádraží',sea:'Přístav',air:'Letiště',erase:'Bourat',done:'Hotovo'};
- const kind=()=>({busStop:'road',station:'rail'}[tool]||tool),drag=()=>['road','rail'].includes(tool),active=()=>!$('builder').hidden;
+ const tools={road:'Silnice',rail:'Koleje',fast:'Rychlotrať',busStop:'Zastávka',station:'Nádraží',sea:'Přístav',air:'Letiště',erase:'Bourat',done:'Hotovo'};
+ const kind=()=>({busStop:'road',station:'rail'}[tool]||tool),wire=()=>Object.hasOwn(Telecom.wires,tool),drag=()=>wire()||['road','rail'].includes(tool),active=()=>!$('builder').hidden;
  let tool='road',gesture=null,preferred=[],speed=1,paused=false,tagKey='',lastStat=-1;
  function hint(t){$('hint').textContent=t}
- function cancel(){gesture=null;svg.removeAttribute('points')}
- function choose(k){cancel();if(k==='done')return toggle(false);tool=k;
+ function cancel(){if(gesture?.handle)planner.shift(gesture.handle,gesture.start,null);gesture=null;svg.removeAttribute('points')}
+ const R=Realty,prop=()=>R.types[tool],buttons={},tabs=$("sectors");let group=0,lastOffer="";
+ const branch=()=>$('branch').value,visible=k=>!branch()||branch()===k;
+ for(const k of Holding.keys)$('branch').add(new Option(Holding.branches[k][0],k));
+ const first=()=>({estate:'house',tel:planner.far()?'phone':'exchange',agro:'dairy'}[branch()]||'road');
+ $('branch').onchange=()=>{const open=active();toggle(false);tool=first();lastOffer=toolbar='';$('lines').hidden=$('learn').hidden=!visible('transit');if(open)toggle(true)};
+ function offer(){const p=api.local?.place,year=Economy.year(s),key=p?.id+":"+year+":"+group;
+  if(key===lastOffer)return;lastOffer=key;
+  for(const [k,t] of Object.entries(Telecom.wires)){const b=$(k);b.hidden=group!==5;b.disabled=year<t[1];b.textContent=t[0]+(b.disabled?' · '+t[1]:'')}
+  for(const b of tabs.children)b.hidden=![!branch()||branch()==='transit',visible('estate'),visible('estate')||visible('agro'),visible('estate'),visible('estate'),visible('tel')][+b.dataset.group];
+  for(const [k,b] of Object.entries(buttons)){const t=R.types[k],from=R.since(k,p?.pop?p:null);b.hidden=group!==t.group||!visible(Holding.owner({kind:k}))||planner.far()&&group===5;b.disabled=year<from;b.textContent=t.name+(b.disabled?" · "+from:"");b.title=k==='parcel'?'Klepni na parcelu nebo zapni Kreslit a táhni.':money(t.price)+" + pozemek · "+t.months+" měs."}
+ }
+ function choose(k){cancel();planner.clear();if(k==='done')return toggle(false);tool=k;setMode('build');group=wire()?5:prop()?.group||0;offer();
+  for(const b of tabs.children)b.setAttribute("aria-pressed",Number(b.dataset.group)===group);
+  for(const id in tools)$(id).classList.toggle("outside",!!group);
+  for(const [id,b] of Object.entries(buttons))b.classList.toggle("active",id===k);
+  for(const id in Telecom.wires)$(id).classList.toggle('active',id===k);
+  if(wire())return hint(planner.far()?'Vyber dvě města na mapě nebo lupou. Ústředny doplníme.':'Klepni na dva body nebo zapni Kreslit. Nová ústředna vznikne na volné souši.');
+  if(k==='parcel')return hint('Klepni pro 4 ha nebo zapni Kreslit a táhni. Správa: Firma → Reality → Pozemky.');
+  if(group===5)return hint(k==='exchange'?'Ústředna má vlastní napájení. Propoj ji vedením.':'Potřebuje elektrárnu i rozvody do 1,8 km. Na vlastní půdě ušetříš.');
+  if(group)return hint(planner.far()?"Přibliž město a vyber pozemek.":(k==="quarter"?"Vyber dva rohy nebo zapni Kreslit. 300–900 m. Ulice a rodinné domy za ":"Klepni na souš. ")+money(prop().price)+(k==="quarter"?" za parcelu":"")+" + pozemek");
   for(const b of $('tools').children)b.classList.toggle('active',b.id===k);
-  hint(drag()?'Táhni ze souše na souš. Na koncích vzniknou stanice. Potom otevři Linky.':tool==='erase'?'Klikni na úsek nebo volnou stanici. Peníze se nevrací.':(tool==='sea'?'Klikni do řeky nebo na pobřeží v docích.':'Klikni na volnou plochu.')+' Cena '+money(G.stopTypes[kind()][1]));
+  hint(planner.far()&&tool!=='erase'?'Vyber první město na mapě nebo lupou.':drag()?'Klepni na začátek a konec. Pro tah zapni Kreslit.':tool==='erase'?'Klikni na úsek nebo volnou stanici. Peníze se nevrací.':(tool==='sea'?'Klikni do řeky nebo na pobřeží v docích.':'Klikni na volnou plochu.')+' Cena '+money(G.stopTypes[kind()][1]));
  }
  for(const [id,title] of Object.entries(tools)){const b=document.createElement('button');b.id=id;b.textContent=title;b.onclick=()=>choose(id);$('tools').append(b)}
- function toggle(open){cancel();$('builder').hidden=!open;document.body.classList.toggle('construction',open);$('build').textContent=open?'× Zavřít':'＋ Stavět';if(open){if(!api.local?.place||api.view.d>10)api.fly(World.get('Praha'));choose(tool)}}
+ for(const t of Object.values(R.types)){const b=document.createElement("button");b.id="lot-"+t.key;b.onclick=()=>choose(t.key);buttons[t.key]=b;$("tools").append(b)}
+ for(const k in Telecom.wires){const b=document.createElement('button');b.id=k;b.onclick=()=>choose(k);$('tools').append(b)}
+ R.groups.forEach((name,i)=>{const b=document.createElement("button");b.textContent=name;b.dataset.group=i;b.id="sector"+i;b.onclick=()=>choose(i===5&&planner.far()?'phone':i?Object.values(R.types).find(t=>t.group===i&&visible(Holding.owner({kind:t.key}))).key:"road");tabs.append(b)});
+ function toggle(open){cancel();resetPoint();canvas.style.cursor='';if($('builder').classList.contains('folded'))$('fold').click();planner.clear();$('builder').hidden=!open;document.body.classList.toggle('construction',open);$('build').textContent=open?'× Zavřít':'＋ Stavět';if(open)choose(planner.far()&&!wire()&&!['rail','road','erase'].includes(tool)?first():tool)}
  $('build').onclick=()=>toggle(!active());$('pause').onclick=()=>{$('pause').textContent=(paused=!paused)?'▶':'Ⅱ'};
  $('pace').onclick=()=>{$('pace').textContent=(speed=speed===1?3:speed===3?8:speed===8?32:1)+'×'};
- addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))toggle(false)});
+ let historyKey='';
+ function refreshHistory(){
+  if(!active())return;
+  const key=G.revision(s)+':'+s.month+':'+s.cash;
+  if(key===historyKey)return;historyKey=key;
+  const back=G.preview(s),again=G.preview(s,true);
+  for(const [id,title,r,sign] of [['undo','Zpět',back,'+'],['redo','Znovu',again,'−']]){
+   const b=$(id);b.disabled=!!r.error;
+   b.textContent=title+(r.error?'':` · ${r.name} · ${r.cost?sign:''}${money(r.cost)}`);
+   b.title=r.error||`${r.city} · ${id==='undo'?'Ctrl/Cmd+Z':'Ctrl/Cmd+Shift+Z'}`;
+  }
+  $('why').textContent=back.reason?(back.error?'':'Přeskočeno: ')+back.reason:again.reason||'';
+ }
+ function restore(redo){
+  planner.clear();cancel();resetPoint();const r=redo?G.redo(s):G.undo(s);
+  if(r.error)return hint(r.error);
+  preferred=[];refreshHistory();
+  hint(`${r.city} · ${r.name} · `+(r.cost?(redo?'Zaplaceno ':'Vráceno ')+money(r.cost):redo?'Zbouráno zdarma.':'Obnoveno zdarma.'));
+ }
+ $('undo').onclick=()=>restore(false);$('redo').onclick=()=>restore(true);
+ function abort(){up({pointerId:gesture.id});resetPoint();hint('Tah zrušen bez placení.')}
+ addEventListener('keydown',e=>{
+  if(!active()||document.querySelector('dialog[open]')||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+  if(e.key==='Escape'){if(gesture)abort();else if(anchor)choose(tool);else if(planner.pending())planner.cancel();else toggle(false)}
+  if(e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey)planner.rotate();
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='z'){
+   e.preventDefault();if(!e.repeat)restore(e.shiftKey);
+  }
+ });
+ // A second mouse button during a drag is not another pointerdown in Chrome.
+ canvas.addEventListener('mousedown',e=>{if(gesture&&e.button===2){e.preventDefault();abort()}});
+ canvas.addEventListener('contextmenu',()=>{if(gesture)abort()});
  function pick(e){const l=api.local;if(!l?.place||api.view.d>11||!api.stable)return null;
   ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},l.camera);
   return ray.intersectObject(l.ground,false)[0]?.point;
  }
  function project(a){const v=new THREE.Vector3(a.x,a.y,a.z).project(api.local.camera);return [(1+v.x)*innerWidth/2,(1-v.y)*innerHeight/2,v.z]}
  function describe(r){if(r.error)return r.error;const e=r.edge;return [e&&km(e.km),e?.bridge&&'most '+km(e.bridge),e?.tunnel&&'tunel '+km(e.tunnel),money(r.cost)].filter(Boolean).join(' · ')}
- // Keep the camera's pointer map alive, but consume single-finger moves while laying track.
- const down=canvas.onpointerdown,move=canvas.onpointermove,up=canvas.onpointerup,held=new Set();
- canvas.onpointerdown=e=>{const a=active()&&e.button===0&&!e.shiftKey;const start=a&&pick(e);down(e);held.add(e.pointerId);
-  if(held.size>1||!a)return cancel();if(!start)return hint('Přibliž město či průmysl a počkej, až se pohled zastaví.');
+ let mode='build',anchor=null;
+ const pathTool=()=>drag()||tool==='quarter'||tool==='parcel';
+ function resetPoint(){anchor=null;$('origin12').removeAttribute('cx')}
+ function setMode(next){
+  mode=next;cancel();resetPoint();
+  for(const name of ['build','pan','draw'])$(name+'Mode').setAttribute('aria-pressed',mode===name);
+  $('drawMode').hidden=planner.far()||!pathTool();
+  canvas.style.cursor=mode==='pan'?'grab':'';
+ }
+ $('panMode').onclick=()=>{setMode('pan');hint('Posun mapy · stavění je vypnuté.')};
+ $('buildMode').onclick=()=>choose(tool);
+ $('drawMode').onclick=()=>{if(mode==='draw')return choose(tool);setMode('draw');hint('Kreslení · táhni mezi dvěma body. Dva prsty ovládají mapu.')};
+ $('fold').onclick=()=>{const folded=$('builder').classList.toggle('folded');$('fold').textContent=folded?'Rozbalit':'Sbalit';$('fold').setAttribute('aria-expanded',!folded)};
+ function begin(e){
+  if(!active()||mode==='pan')return;
+  if(planner.far())return prop()?null:'tap';
+  const start=pick(e);if(!start)return;
+  if(planner.drawn()){const handle=planner.handle(e);if(!handle)return;gesture={start,handle,id:e.pointerId};return 'draw'}
   gesture={start,p:api.local.place,id:e.pointerId};
- };
- canvas.onpointermove=e=>{if(!gesture||gesture.id!==e.pointerId)return move(e);if(!drag())return;
-  const end=pick(e);if(!end)return cancel();const {p,start}=gesture,r=G.plan(s,p,kind(),start,end);hint(describe(r));
+  return mode==='draw'&&pathTool()?'draw':'tap';
+ }
+ function draw(e){
+  if(!gesture)return;
+  if(gesture.handle)return planner.shift(gesture.handle,gesture.start,pick(e));
+  if(tool==='quarter'||tool==='parcel'){
+   const end=pick(e);if(!end)return;const {start,p}=gesture,r=R.plan(s,p,tool,start,end);
+   hint(r.error||(tool==='parcel'?Land.area(r.asset)+" m² · ":R.units(r.asset)+" domů · ")+money(r.cost));svg.style.stroke=r.error?"#ff8a64":"var(--mint)";
+   svg.setAttribute("points",[start,{...start,x:end.x,y:start.y,z:start.z},end,{x:start.x,y:end.y,z:end.z},start].map(u=>project(u).slice(0,2).join(",")).join(" "));return
+  }if(!drag())return;
+  const end=pick(e);if(!end)return cancel();const {p,start}=gesture,r=wire()?Telecom.plan(s,tool,[p],start,end):G.plan(s,p,kind(),start,end);hint(wire()?r.error||money(r.cost):describe(r));
   svg.style.stroke=r.error?'#ff8a64':'var(--mint)';svg.setAttribute('points',(r.edge?.points||[start,end]).map(q=>project(q).slice(0,2).join(',')).join(' '));
  };
- canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
-  held.delete(e.pointerId);up(e);if(!gesture||gesture.id!==e.pointerId)return;
-  const {p,start}=gesture;cancel();if(e.type!=='pointerup'||p!==api.local?.place)return;const q=pick(e);if(!q)return;
-  if(tool==='erase'){const err=G.remove(s,G.hit(s,p,q));hint(err||'Zbouráno.');preferred=[];return}
-  const r=G.build(s,p,kind(),start,drag()?q:undefined);if(r.error)return hint(r.error);
-  if(r.edge)preferred=[r.edge.a,r.edge.b];else{const b=r.stops[0],a=s.stops.filter(x=>x.kind===b.kind&&x!==b).at(-1);preferred=[a?.id||b.id,b.id]}
-  hint(describe(r)+' · '+(preferred[0]===preferred[1]?'Přidej druhou stanici.':'Otevři Linky a vyprav vůz.'));
- };
+ function end(e,tap){
+  const touch=e.pointerType!=='mouse';
+  if(planner.far())return planner.mapTap(e,tool);
+  if(!gesture)return;
+  if(gesture.handle){if(!tap)planner.shift(gesture.handle,gesture.start,pick(e),true);gesture=null;return}
+  const {p,start}=gesture;cancel();const q=pick(e);if(!q||p!==api.local?.place)return;
+  let first=start;
+  if(tool==='parcel'&&tap)first=q;
+  if(pathTool()&&tap&&tool!=='parcel'){
+   if(anchor?.p!==p){anchor={p,q,touch};hint(tool==='quarter'?'Klepni na protější roh.':'Začátek vybrán · klepni na konec úseku.');return}
+   first=anchor.q;
+  }
+  if(tool==='erase')return planner.erase(G.hit(s,p,q),touch);
+  const r=wire()?Telecom.plan(s,tool,[p],first,q):prop()?R.plan(s,p,tool,first,q):G.plan(s,p,kind(),first,drag()?q:undefined);
+  const confirm=touch||!tap||!!anchor?.touch;
+  if(r.stops)resetPoint();
+  planner.show(r,{touch:confirm});
+ }
+ const up=mapGestures(canvas,api,{begin,draw,end,stop:cancel});
+ const planner=makePlanner(api,project,hint,(r,msg)=>{
+  if(!r){preferred=[];refreshHistory();return hint(msg)}
+  if(r.link||r.asset&&Telecom.node(r.asset)){refreshHistory();$('coverage').setAttribute('aria-pressed','true');return hint('Hotovo · Firma → Sítě · '+Telecom.stats(s).subs.toLocaleString('cs-CZ')+' předplatitelů')}
+  if(r.asset){refreshHistory();if(Land.lot(r.asset))return hint('Pozemek koupen · Firma → Reality → Pozemky');return hint(R.types[r.asset.kind].name+" · stavba potrvá "+R.types[r.asset.kind].months+" měs. · Firma → Reality")}
+  if(r.edge)preferred=[r.edge.a,r.edges?.at(-1).b||r.edge.b];else{const b=r.stops[0],a=s.stops.filter(x=>x.kind===b.kind&&x!==b).at(-1);preferred=[a?.id||b.id,b.id]}
+  refreshHistory();hint(describe(r)+' · '+(preferred[0]===preferred[1]?'Přidej druhou stanici.':'Otevři Linky a vyprav vůz.'));
+ });
  const name=a=>`${G.place(a.pid).name} · ${G.stopTypes[a.kind][0]} ${a.id}`;
  function fill(id,items,sel){const box=$(id);box.replaceChildren();for(const [v,t] of items)box.add(new Option(t,v,false,String(v)===String(sel)))}
  const from=()=>G.stop(s,+$('from').value),to=()=>G.stop(s,+$('to').value),vehicle=()=>$('vehicle').value,cargo=()=>$('cargo').value;
  function destinations(){const a=from();fill('to',s.stops.filter(b=>b!==a&&a?.kind===b.kind).map(b=>[b.id,name(b)]),preferred[1]);vehicles()}
- function vehicles(){const a=from(),b=to(),available=Object.keys(G.fleet).filter(k=>G.options(a,b,k).length&&Economy.allowed(s,k,a,b));
-  const best=available.find(k=>G.options(a,b,k).some(c=>G.recipes[c]||G.products.includes(c)));
+ function vehicles(){const a=from(),b=to(),available=Object.keys(G.fleet).filter(k=>G.options(a,b,k,s).length&&Economy.allowed(s,k,a,b));
+  const best=available.find(k=>G.options(a,b,k,s).some(c=>G.recipes[c]||G.products.includes(c)));
   fill('vehicle',available.map(k=>[k,G.fleet[k][0]]),best||(available.includes('train')?'train':available[0]));goods()}
- function goods(){const opts=G.options(from(),to(),vehicle());fill('cargo',opts.map(c=>[c,c]),opts.at(-1)===G.mail?G.people:opts.at(-1));quote()}
- function quote(){const r=G.route(s,from(),to()),v=G.fleet[vehicle()],cost=(v?.[4]||0)+(r.fee||0);
-  $('quote').textContent=r.error||(v?`${km(r.km)} · ${v[2]} km/h · kapacita ${v[3]} · provoz ${money(Economy.running(s,{born:s.month,vehicle:vehicle()}))}/měs.${r.fee?' · včetně spojení za '+money(r.fee):''}`:'Není vhodný vůz.');
-  $('startLine').disabled=!!r.error||!v||cost>s.cash;$('startLine').textContent=cost>s.cash?'Chybí peníze':v?'Vypravit za '+money(cost):'Nejdřív postav dvě stanice';
- }
+ function goods(){const opts=G.options(from(),to(),vehicle(),s);fill('cargo',opts.map(c=>[c,c]),opts.at(-1)===G.mail?G.people:opts.at(-1));quote()}
+ const num17=n=>n.toLocaleString("cs-CZ"),policy=()=>Demand.human(cargo())?{frequency:+$("frequency").value,tariff:+$("tariff").value}:{};
+ $("tariff").onchange=$("frequency").onchange=$("cargo").onchange=quote;
+ const catalog=makeCatalog(s,{from,to,vehicle,cargo,policy,roster,money,km,fill,name,destinations});
+ function quote(){catalog.quote()}
  $('from').onchange=destinations;$('to').onchange=vehicles;$('vehicle').onchange=goods;
  function roster(){const box=$('roster');box.replaceChildren();for(const l of [...s.lines].reverse()){
   const a=G.stop(s,l.a),b=G.stop(s,l.b),row=document.createElement('article');box.append(row);
   const title=document.createElement('b'),info=document.createElement('div'),buttons=document.createElement('div');buttons.className='row';
-  title.textContent=`${G.fleet[l.vehicle][0]} ${l.id} · ${name(a)} → ${name(b)}`;info.id='stat'+l.id;row.append(title,info,buttons);
-  for(const [t,fn] of [['Ukázat',()=>{dialog.close();api.fly(G.place(a.pid))}],['Zrušit linku',()=>{G.remove(s,l);roster();quote()}]]){const el=document.createElement('button');el.textContent=t;el.onclick=fn;if(t.startsWith('Z'))el.className='cancel';buttons.append(el)}
-  const renew=document.createElement('button');renew.id='renew'+l.id;renew.textContent='Obnovit · '+money(G.fleet[l.vehicle][4]);renew.disabled=!Economy.age(s,l)||s.cash<G.fleet[l.vehicle][4];renew.onclick=()=>{Economy.renew(s,l);roster();quote()};buttons.append(renew);
- }stats()}
+  title.textContent=`${G.fleet[l.vehicle][0]} · ${Sizes.current(l).label} · ${l.id} · ${name(a)} → ${name(b)}`;info.id='stat'+l.id;row.append(title,info,buttons);
+  for(const [t,fn] of [['Ukázat',()=>{dialog.close();api.fly(G.place(a.pid))}],['Zrušit a prodat za '+money(Economy.prodej(s,l)),()=>{G.remove(s,l);roster();catalog.reset()}]]){const el=document.createElement('button');el.textContent=t;el.onclick=fn;if(t.startsWith('Z'))el.className='cancel';buttons.append(el)}
+  const renew=document.createElement('button');renew.id='renew'+l.id;renew.textContent='Obnovit · '+money(Sizes.current(l).price);renew.disabled=!Economy.age(s,l)||!Holding.allowed(s,"transit",Sizes.current(l).price);renew.onclick=()=>{Economy.renew(s,l);roster();quote()};buttons.append(renew);
+  const swap=document.createElement('button');swap.id='swap'+l.id;swap.textContent='Vyměnit';swap.onclick=()=>catalog.change(l);buttons.append(swap);
+ }
+ const details=document.createElement("details");details.className="area17";const title=document.createElement("summary");title.textContent="Spád a nástupy na aktivních linkách od zavedení měření";details.append(title);
+ for(const a of s.stops){const x=Demand.area(s,a),ls=s.lines.filter(l=>l.a===a.id||l.b===a.id),n=ls.reduce((sum,l)=>sum+(l[l.a===a.id?"boardA":"boardB"]||0),0);
+  const row=document.createElement("div"),why=ls.filter(l=>l.cargo===G.people).map(l=>Demand.pair(s,l).reason);
+  row.textContent=`${name(a)} · ${km(x.r)} · ${num17(x.home)} lidí · ${num17(x.job)} pracovních míst\nNastoupilo ${num17(n)} · ${why.join(", ")||"bez osobní linky"} · údržba ${money(Demand.fixed(s,a))}/měs.`;details.append(row)}
+ box.append(details);stats()}
  function stats(){for(const l of s.lines){const freight=![G.people,G.mail].includes(l.cargo),back=freight&&l.dir<0;
   const desc=l.wait?'ve stanici':back?'návrat':!l.load?'prázdný vůz':'na cestě';
-  $('stat'+l.id).textContent=`${l.cargo} ${l.load}/${l.capacity} · ${desc} · +${money(l.income)} · stáří ${Economy.age(s,l)} z ${Economy.life(l.vehicle)} let · provoz ${money(Economy.running(s,l))}/měs.`+(freight?' · sklad: '+Math.floor(G.stock(s,G.stop(s,l.a),l.cargo))+(G.products.includes(l.cargo)&&!l.load&&!back?' (dovez surovinu)':''):'');
+  $('stat'+l.id).textContent=`${l.cargo}${Farms.fresh[l.cargo]?(Farms.chilled(l)?" · chlazení":" · čerstvé")+" · zkaženo "+(l.spoiled||0):""} ${l.load}/${l.capacity} · ${desc} · tržby ve stálých cenách 1900: ${Ceny.kc(l.income)} · stáří ${Economy.age(s,l)} z ${Sizes.current(l).life} let · provoz ${money(Economy.running(s,l))}/měs.`+(freight?' · sklad: '+Math.floor(G.stock(s,G.stop(s,l.a),l.cargo))+(G.products.includes(l.cargo)&&!l.load&&!back?' (dovez surovinu)':''):'');
+  const d=Demand.pair(s,l),stat=$("stat"+l.id);stat.classList.add("area17");
+  stat.textContent+=d.goods?`\nDodáno ${num17(l.volume||0)} t · ${Demand.accepts(s,l)?"dle zásob a odběru":"mimo dosah zdroje či odběru"}`:
+   `\nSpád A/B ${num17(d.A.home)} / ${num17(d.B.home)} lidí · ${d.purpose}\n${l.cargo===G.people?"Nastoupilo celkem A/B "+num17(l.boardA||0)+" / "+num17(l.boardB||0):"Zásilek "+num17(l.volume||0)} · ${d.reason}`;
  }}
- $('lines').onclick=()=>{toggle(false);fill('from',s.stops.map(a=>[a.id,name(a)]),preferred[0]);destinations();roster();dialog.showModal()};$('closeLines').onclick=()=>dialog.close();
- $('startLine').onclick=()=>{const l=G.launch(s,vehicle(),from().id,to().id,cargo());if(l.error){$('quote').textContent=l.error;return}dialog.close()};
- let prevCash,prevReceipt;
- function step(dt){if(!paused&&!$('office').open&&!dialog.open)G.step(s,dt*speed);if(prevCash!==s.cash){prevCash=s.cash;$('cash').textContent=money(s.cash)}
-  const r=s.last;$('receipt').hidden=s.month>=Economy.END||!r||s.time-r.time>3*speed;if(r&&r!==prevReceipt&&!$('receipt').hidden){prevReceipt=r;const text=(s.income===r.value?'První tržba! ':'')+`+${money(r.value)} · ${r.cargo} × ${r.n}`;if($('receipt').textContent!==text)$('receipt').textContent=text}
+ $('lines').onclick=()=>{toggle(false);catalog.mode(null);fill('from',s.stops.map(a=>[a.id,name(a)]),preferred[0]);destinations();roster();dialog.showModal();dialog.scrollTop=0};$('closeLines').onclick=()=>dialog.close();
+ let prevCash,prevReceipt,prevYear;
+ function step(dt){if(!paused&&!planner.property()&&!$('office').open&&!dialog.open)G.step(s,dt*speed);if(prevCash!==s.cash||prevYear!==Economy.year(s)){prevCash=s.cash;prevYear=Economy.year(s);$('cash').title=Ceny.nominal(s.cash,prevYear).toLocaleString('cs-CZ')+' Kč';$('cash').textContent=money(s.cash)}
+  const r=s.last;$('receipt').hidden=s.month>=Economy.END||!visible('transit')||!r||s.time-r.time>3*speed;if(r&&r!==prevReceipt&&!$('receipt').hidden){prevReceipt=r;const text=(s.income===r.value?'První tržba! ':'')+`+${Ceny.castka(r.value,Ceny.rok(Math.floor(r.time/Economy.MONTH)))} · ${r.cargo} × ${r.n}`;if($('receipt').textContent!==text)$('receipt').textContent=text}
   if(dialog.open&&s.time-lastStat>.3){lastStat=s.time;stats();quote()}
  }
- function labels(){const p=api.local?.place,key=active()&&p&&api.view.d<11?p.id+'-'+s.version:'';
+ let toolbar='';
+ const radioMap=makeRadioMap(api,project);
+ const rivals19=marketMap(api,project);
+ function labels(){radioMap();rivals19();refreshHistory();if(active())offer();planner.paint();
+  if(anchor){if(api.local?.place!==anchor.p||planner.far())resetPoint();else{
+   const [x,y]=project(anchor.q);$('origin12').setAttribute('cx',x);$('origin12').setAttribute('cy',y);
+  }}
+  const far=planner.far(),fast=Economy.year(s)>=1964,layout=far+':'+fast;
+  if(active()&&layout!==toolbar){toolbar=layout;if(far&&mode==='draw')setMode('build');$('drawMode').hidden=far||!pathTool();$("builder").classList.toggle("atlasOnly",far);lastOffer='';if(far&&prop()&&visible('tel')&&group===5)choose('phone');else if(far&&prop()&&!branch())choose('road');
+   for(const id of ['busStop','station','sea','air'])$(id).hidden=far;
+   $('fast').hidden=!far||!fast;if(!prop()&&!wire()&&$(tool).hidden)choose('road');
+  }
+  const p=api.local?.place,key=active()&&visible('transit')&&p&&api.view.d<11?p.id+'-'+G.revision(s):'';
   if(key!==tagKey){tagKey=key;$('tags').replaceChildren();if(key)for(const a of s.stops.filter(a=>a.pid===p.id)){const tag=document.createElement('span');tag.textContent=G.stopTypes[a.kind][0]+' '+a.id;tag.stop=a;$('tags').append(tag)}}
   for(const tag of $('tags').children){const [x,y,z]=project(tag.stop);tag.hidden=z>1||y<110||y>innerHeight-110;tag.style.left=x+'px';tag.style.top=y-23+'px'}
  }
- return {step,labels,get paused(){return paused},road(){toggle(true);choose('road')},dispatch(e){preferred=[e.a,e.b];$('lines').click()},
-  reset(){toggle(false);preferred=[];lastStat=-1;speed=1;paused=false;$('pace').textContent='1×';$('pause').textContent='Ⅱ'}};
+ return {step,labels,satellite(r){toggle(true);planner.show(r,{touch:true})},city:(p,type)=>active()&&(mode==='pan'||!prop()&&planner.far()&&planner.city(p,tool,type!=='mouse')),
+  develop(a,k){const p=G.place(a.pid),r=R.plan(s,p,k,a);toggle(true);choose(k);api.fly({...World.offset(p,a.x,a.z),city:p},1.6,'city');planner.show(r,{touch:true})},
+  bridge(){toggle(true);choose('road');planner.show(G.plan(s,World.get('Praha'),'road',{x:-1.38,z:-.55},{x:.69,z:-.55}),{touch:true})},
+  space(a){toggle(true);api.fly(G.place(a.pid));planner.show({stops:[],cost:Economy.launchCost},{space:a,touch:true})},get paused(){return paused},road(){toggle(true);choose('road')},dispatch(e){preferred=[e.a,e.b];$('lines').click()},
+  reset(){toggle(false);$('branch').value='';$('branch').onchange();preferred=[];lastStat=-1;speed=1;paused=false;$('pace').textContent='1×';$('pause').textContent='Ⅱ'}};
 };

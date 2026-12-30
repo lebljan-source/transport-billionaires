@@ -14,10 +14,24 @@ globalThis.modernVehicle=function({id,kind,B,C,wheels,offset,kit,root,moving}){
  }else if(kind==='ship'){
   B(0,8,0,288,48,85,navy);B(0,33,0,292,8,87,aqua);ball(135,15,0,87,51,80,navy);B(-99,61,0,65,56,75,snow);B(-99,91,0,67,13,78,navy);B(-99,101,0,71,7,81,snow);
   for(let i=0;i<4;i++)for(const s of [-1,1]){const x=-37+47*i;
-   if(id==='hydrogen')C(x,63,s*20,36,51,snow);
+   if(id==='tanker'){C(x,53,s*20,34,46,snow,pi/2);B(x,73,s*20,47,5,6,red);C(x,75,s*20,9,10,gold)}
+   else if(id==='freighter'){B(x,47,s*20,44,21,35,'#9b5335');B(x,60,s*20,43,4,37,gold)}
+   else if(id==='hydrogen')C(x,63,s*20,36,51,snow);
    else for(let j=0;j<2;j++)B(x,51+j*29,s*20,44,27,36,[red,aqua,gold,navy][(i+j+s+4)%4]);
-   B(x,91,s*20,31,3,16,id==='robot'?navy:aqua)}
+   if(!['freighter','tanker'].includes(id))B(x,91,s*20,31,3,16,id==='robot'?navy:aqua)}
  }else{
+  if(id==='tube'||id==='auto'){
+   const tube=id==='tube',l=tube?152:126,edge=tube?'#b981ff':'#16dcca';
+   ball(0,37,0,l+16,53,54,snow);ball(0,48,0,l-7,37,55,navy);
+   B(0,32,0,l,5,55,edge);B(0,64,0,l*.57,6,26,snow);
+   for(const s of [-1,1]){
+    if(tube){B(0,16,s*23,l,8,7,navy);B(0,12,s*24,l-5,3,7,edge)}
+    else for(let j=-2;j<=2;j++)B(j*19,46,s*26,2,21,3,edge);
+   }
+   if(tube&&!offset)ball(73,35,0,93,33,45,snow);
+   if(!tube){wheels([-40,40],11);B(0,70,0,15,7,22,navy);B(0,74,0,10,3,20,edge)}
+   return;
+  }
   const rail=kind==='train',rapid=['mag','maglev','tube','fast'].includes(id),length=rail?154:kind==='tram'||id==='longbus'?169:125,paint=id==='diesel'?red:id==='auto'?gold:aqua;
   B(0,31,0,length,32,49,snow);B(0,48,0,length+1,19,51,navy);B(0,62,0,length,10,49,snow);B(0,26,0,length+1,9,52,paint);
   if(rapid&&!offset){ball(77,33,0,108,44,51,snow);B(85,51,0,39,7,42,navy,0,-.37)}

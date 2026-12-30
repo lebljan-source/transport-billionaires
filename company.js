@@ -1,14 +1,14 @@
 'use strict';
 globalThis.makeCompany=function(api,ops){
  const s=api.game,G=Transport,E=Economy,P=Profiles,$=id=>document.getElementById(id),office=$('office'),desk=$('desk');
- const money=n=>(n||0).toLocaleString('cs-CZ')+' Kč',date=m=>`${m%12+1} / ${1900+Math.floor(m/12)}`;
+ const money=n=>Ceny.castka(n,E.year(s)),date=m=>`${m%12+1} / ${1900+Math.floor(m/12)}`;
  let profile=0,store,failed=false,locked=false,tab=0,stamp=0,version=-1,coach=false,lastTask='',finished=false;
  const note=t=>$('notice').textContent=t;
- function save(){try{if(locked||!store)throw Error();store.save(profile,s);stamp=performance.now();version=s.version;failed=false;return true}
+ function save(){try{if(locked||!store)throw Error();store.save(profile,s);stamp=performance.now();version=G.revision(s);failed=false;return true}
   catch{failed=true;note('Neuloženo. Stáhni si zálohu přes Export.');return false}}
- try{store=P.store(localStorage);profile=store.current();Object.assign(s,store.read(profile))}catch{locked=failed=true}
+ try{store=P.store(localStorage);profile=store.current();Object.assign(s,store.read(profile));Market.bind(s)}catch{locked=failed=true}
  addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
- function replace(next,i){const v=s.version;Object.assign(s,next,{version:v+1});profile=i;$('player').textContent=P.names[i];ops.reset();coach=false;finished=false;lastTask='';save();open(3)}
+ function replace(next,i){const v=s.version;Object.assign(s,next,{version:v+1});Market.bind(s);profile=i;$('player').textContent=P.names[i];ops.reset();coach=next.market.difficulty===0&&!next.lines.length;finished=false;lastTask='';save();open(3)}
  function select(i){if(i===profile||!save())return;
   try{const next=store.read(i);store.select(i);replace(next,i)}catch{note('Profil nejde načíst. Původní hra zůstala otevřená.')}}
  function add(type,t,parent=desk,cls=''){const e=document.createElement(type);e.textContent=t;e.className=cls;parent.append(e);return e}
@@ -16,34 +16,46 @@ globalThis.makeCompany=function(api,ops){
  const row=()=>add('div','',desk,'row'),p=t=>add('p',t),h=t=>add('h3',t);
  function pair(label,n){const r=row();add('span',label,r);add('b',typeof n==='number'?money(n):n,r)}
  function action(t,id,fn,parent,disabled=false){const b=button(t,id,()=>{fn();save();open(tab)},parent);b.disabled=disabled;return b}
+ const ui=makeMarketUI(api,{add,button,h,p,row,desk,open,save,money,date,office});
  function finance(){
+  pair("Výsledek • "+ui.title(),Ceny.kc(s.record));
+  if(s.market.lost){h("Úpadek firmy");p("Šest uzávěrek bez hotovosti. Výsledek najdeš také v exportu.");return}
+  if(s.market.distress)p(s.market.news[0].text);
   if(s.month>=E.END){h('Prosinec 2150 · konec hry');p('Svět si můžeš dál prohlížet. V Profilech si výsledek ulož přes Export. Novou firmu můžeš založit i v jiném profilu.');button('Přejít do profilů','finishGame',()=>open(3))}
+  const y=E.year(s);
+  const price=add('div','',desk,'cenik');
+  add('span','Cenová hladina · '+Ceny.cislo(Ceny.index(y))+'× proti 1900',price);
+  add('b','Roční inflace '+Ceny.cislo(100*Ceny.inflace(y))+' %',price);
   const val=E.value(s),goal=E.targets.find(n=>s.record<n);
-  pair('Hodnota firmy',val);const bar=add('progress','');bar.max=goal||1e9;bar.value=s.record;
-  pair(goal?'Další cíl':'Miliardář! Nejlepší výsledek',goal||s.record);
-  p('Hotovost + hodnota staveb a vozů − dluh. Půjčka sama ti k cíli nepomůže.');
+  pair('Hodnota firmy dnes',val);pair('Ve stálých cenách 1900',Ceny.kc(val));const bar=add('progress','');bar.max=goal||1e9;bar.value=s.record;
+  pair(goal?'Další cíl':'Miliardář! Nejlepší výsledek',Ceny.kc(goal||s.record));
+  p('Cíl: miliarda v cenách roku 1900. Počítá se účet + majetek po odpisech − dluh. Inflace sama nestačí.');
   const r=row();for(const n of E.targets)add('span',(s.record>=n?'✓ ':'')+(n===1e9?'1 mld.':(n/1000000).toLocaleString('cs-CZ')+' mil.'),r,n<=s.record?'won':'');
   if(s.month>=E.END)return;
-  h('Banka · 0,5 % měsíčně');pair('Dluh',s.debt);const bank=row();
-  action('Půjčit 50 tisíc','borrow',()=>E.loan(s,50000),bank,s.debt>=500000);action('Splatit 50 tisíc','repay',()=>E.loan(s,-50000),bank,!s.debt||s.cash<50000);
-  h('Soupeři');button(s.racing?'Vypnout soupeře':'Zapnout dva soupeře','race',()=>{s.racing=!s.racing;save();open(0)},desk,s.racing);
-  p('Rivalové otevírají pobočky ve velkých nebo rušných městech. Každý tam získá 14 % tržeb z odjezdů. Vypnutím soutěž pozastavíš.');
-  if(s.racing)for(const [i,r] of s.rivals.entries()){pair(['Jantar','Modrá šipka'][i],r.cash+r.hubs.length*40000);p(r.hubs.map(id=>G.place(id).name).join(' · ')||'Hledá první město…')}
-  if(Object.keys(s.growth).length){h('Noví obyvatelé díky dopravě');for(const [id,n] of Object.entries(s.growth).sort((a,b)=>b[1]-a[1]).slice(0,8))pair(G.place(id).name,'+ '+n.toLocaleString('cs-CZ'))}
+  h('Banka · '+Ceny.cislo(Market.interest(s)*100)+' % měsíčně');pair('Dluh',s.debt);const bank=row();bank.id='bankovniAkce';
+  action('Půjčit '+money(50000),'borrow',()=>E.loan(s,50000),bank,s.debt>=Market.rules(s).limit);action('Splatit '+money(50000),'repay',()=>E.loan(s,-50000),bank,!s.debt||s.cash<50000);
+  if(!s.racing)button("Zapnout konkurenci","race",()=>{s.racing=true;save();open(6)});
+  else button("Konkurence a ceny","race",()=>open(6));
+  if(Object.keys(s.growth).length){h('Noví obyvatelé díky dopravě a výstavbě');for(const [id,n] of Object.entries(s.growth).sort((a,b)=>b[1]-a[1]).slice(0,8))pair(G.place(id).name,'+ '+n.toLocaleString('cs-CZ'))}
  }
- function accounts(){pair('Na účtu',s.cash);h('Přehled peněz');
+ function accounts(){pair('Na účtu',s.cash);pair('Kupní síla účtu v roce 1900',Ceny.kc(s.cash));h('Přehled peněz');
   const choices=[],box=add('select','');box.id='period';
-  function offer(t,b){box.add(new Option(t,choices.length));choices.push(b)}
+  function offer(t,b,y=E.year(s)){box.add(new Option(t,choices.length));choices.push({b,y})}
   if(s.month<E.END){offer('Tento měsíc · '+date(s.month),s.book);offer('Letos · '+E.year(s),s.annual)}
-  s.past.forEach((b,i)=>offer('Měsíc · '+date(s.month-1-i),b));s.years.forEach((b,i)=>offer('Rok · '+(1899+s.years.length-i),b));
-  const out=add('div','');box.onchange=()=>{out.replaceChildren();const b=choices[box.selectedIndex];
-   for(const [label,n] of [['Tržby',b.sales],['Provoz',-b.run],['Úroky',-b.interest],['Výsledek provozu po úroku',b.sales-b.run-b.interest],['Stavby a nákupy',-b.investment],['Úvěr / splátky',b.credit],['Změna hotovosti',E.net(b)]]){const r=add('div','',out,'row');add('span',label,r);add('b',money(n),r,n<0?'minus':'won')}};box.onchange();
+  s.past.forEach((b,i)=>offer('Měsíc · '+date(s.month-1-i),b,Ceny.rok(s.month-1-i)));s.years.forEach((b,i)=>offer('Rok · '+(1899+s.years.length-i),b,1899+s.years.length-i));
+  const units=add('select','');units.id='priceMode';units.setAttribute('aria-label','Ceny bilance a grafu');
+  for(const name of ['Běžné ceny','Stálé ceny roku 1900'])units.add(new Option(name));
+  const out=add('div',''),plot=add('div','');
+  units.onchange=box.onchange=()=>{out.replaceChildren();plot.replaceChildren();const {b,y}=choices[box.selectedIndex];
+   const convert=(n,year)=>units.selectedIndex?n:Ceny.nominal(n,year);
+   for(const [label,n] of [["Tržby z dopravy",b.sales],["Nájmy",b.rent],["Prodej a předplatné",b.retail],["Údržba mimo dopravu",-b.upkeep],['Provoz',-b.run],['Úroky',-b.interest],['Daň ze zisku',-b.tax],['Po úroku a dani',E.operating(b)],['Stavby a nákupy',-b.investment],["Prodej majetku",b.resale],['Úvěr / splátky',b.credit],['Pohyby na účtu',E.net(b)]]){const r=add('div','',out,'row');add('span',label,r);add('b',Ceny.kc(convert(n,y)),r,n<0?'minus':'won')}
   if(s.past.length){
-   h('Provoz po úroku · poslední měsíce');const chart=add('div','',desk,'bars');
-   const net=s.past.map(b=>b.sales-b.run-b.interest),scale=Math.max(1,...net.map(Math.abs));
-   net.reverse().forEach((value,i)=>{const label=date(s.month-net.length+i)+' · '+money(value),bar=add('div','',chart,value<0?'loss':'');bar.title=label;bar.setAttribute('aria-label',label);bar.style.height=Math.max(2,Math.abs(value)*48/scale)+'%'});
+   add('h3','Provoz po úroku · poslední měsíce',plot);const chart=add('div','',plot,'bars');
+   const net=s.past.map((b,i)=>convert(E.operating(b),Ceny.rok(s.month-1-i))),scale=Math.max(1,...net.map(Math.abs));
+   net.reverse().forEach((value,i)=>{const label=date(s.month-net.length+i)+' · '+Ceny.kc(value),bar=add('div','',chart,value<0?'loss':'');bar.title=label;bar.setAttribute('aria-label',label);bar.style.height=Math.max(2,Math.abs(value)*48/scale)+'%'});
   }
-  p('Provoz a úroky platíš na konci měsíce. Ve volbě nahoře najdeš posledních 12 měsíců a všechny uzavřené roky.');
+  };box.onchange();
+  p('Účet i dluh se v lednu upraví podle cen. V bilanci vidíš jen pohyby bez tohoto přepočtu. Provoz a úroky platíš na konci měsíce. Ve volbě nahoře najdeš posledních 12 měsíců a všechny uzavřené roky.');
  }
  function timeline(){const y=E.year(s),r=s.port;
   pair(E.eras[E.era(s)][1],s.month===E.END?'Konec roku 2150':date(s.month));
@@ -51,41 +63,134 @@ globalThis.makeCompany=function(api,ops){
   const jump=row();for(const n of [1,5,20])action('+'+n+(n===1?' rok':' let'),'skip'+n,()=>G.step(s,n*12*E.MONTH),jump,s.month>=E.END);
   h('Kosmodrom · od roku 2120');
   if(!r){p('Vyber městské letiště. Základna stojí '+money(E.launchCost)+'. Pak bude potřebovat ocel, palivo a lidi ze dvou světadílů.');
-   if(y>=2120)for(const a of s.stops.filter(a=>a.kind==='air'&&G.place(a.pid).pop))action('Založit · '+G.place(a.pid).name+' '+a.id,'space'+a.id,()=>E.space(s,a.id),desk,s.cash<E.launchCost);
+   if(y>=2120)for(const a of s.stops.filter(a=>a.kind==='air'&&G.place(a.pid).pop))button('Navrhnout · '+G.place(a.pid).name+' '+a.id,'space'+a.id,()=>{office.close();ops.space(a)},desk);
   }else{button('Ukázat · '+G.place(r.pid).name,'locate',()=>{office.close();api.fly(G.place(r.pid))});
    p(r.ready?'Připraveno! Spoj letiště '+r.id+' s jiným městem raketoplánem.':'Doruč do města libovolnou linkou. Zkus uhlí → Třinec → město a ropa → rafinerie → město. Přidej zámořský let.');
    pair('Ocel · palivo · lidé',`${r.ocel}/100 · ${r.palivo}/100 · ${r.cestující}/250`);p('Odkud: '+(r.regions.join(', ')||'čekáme na první zásilku'))}
-  h('Vozidla · rok uvedení');p('Maglev a tubus vyber u nádraží, tubus jen mezi místy. Dron a vzducholoď startují na letišti. Od roku 2070 automatické přístavy sleví provoz lodí o 35 %.');
-  for(const [id,n] of Object.entries(E.since))pair((n<=y?'✓ ':'')+n+' · '+G.fleet[id][0],G.fleet[id][4]);
+  h("Poptávka a tržby");p("V detailu města zapni Poptávku. Modrá znamená bydlení, zlatá práci a růžová cíle cest. Spoj dvě živá místa. Kruh ukazuje dosah, před stavbou vidíš roční odhad pro uvedený vůz. Bez linky platíš jen stanici. V Linkách vyber jízdné a četnost; blízké spoje se dělí, prázdné také stojí peníze. Náklad potřebuje rampu u zdroje i odběratele. Jedna animovaná jízda zastupuje sérii spojů.");
+  h('Vozidla · při uvedení → dnes');p('Maglev a tubus vyber u nádraží, tubus jen mezi místy. Dron a vzducholoď startují na letišti. Od roku 2070 automatické přístavy sleví provoz lodí o 35 %.');
+  for(const [id,n] of Object.entries(E.since))pair((n<=y?'✓ ':'')+n+' · '+G.fleet[id][0],Ceny.castka(G.fleet[id][4],n)+(n<=y?' → '+money(G.fleet[id][4]):''));
  }
  function profiles(){const group=row();P.names.forEach((name,i)=>button(name,'slot'+i,()=>select(i),group,i===profile));
   p(failed?'Automatické ukládání selhalo. Použij Export.':'Ukládám každých 5 sekund, při stavbě a odchodu. Každý profil má svou vlastní firmu.');
-  pair('Aktivní hra',P.names[profile]+' · '+E.year(s));pair('Hotovost',s.cash);
+  pair('Aktivní hra',ui.title()+' · '+P.names[profile]+' · '+E.year(s));pair('Hotovost',s.cash);
   const io=row();button('Export hry','exportGame',()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([P.encode(s)],{type:'application/json'}));a.href=url;a.download=`TB-${P.names[profile]}-${E.year(s)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)},io);
   const file=add('input','');file.type='file';file.accept='.json';file.id='importFile';file.hidden=true;
   button('Import hry','importGame',()=>file.click(),io);
-  function confirmGame(next){const i=profile;desk.replaceChildren();h(`Nahradit hru: ${P.names[i]}?`);p(`Nová hra: ${E.year(next)} · ${money(next.cash)} · linek: ${next.lines.length}. Původní hru můžeš předtím exportovat.`);
+  function confirmGame(next){const i=profile;desk.replaceChildren();h(`Nahradit hru: ${P.names[i]}?`);p(`${Market.levels[next.market.difficulty].name} • ${E.year(next)} · ${Ceny.castka(next.cash,E.year(next))} · linek: ${next.lines.length}. Původní hru můžeš předtím exportovat.`);
    button('Zpět','back',()=>open(3));button('Ano, nahradit','accept',()=>{try{store.save(i,next);locked=false;replace(next,i);note('Hra načtena.')}catch{note('Nelze uložit, hra zůstala beze změny.')}},desk,true)}
   file.onchange=async()=>{const f=file.files[0];if(!f)return;try{if(f.size>P.limit*3)throw Error();const next=P.decode(await f.text());if(file.isConnected&&office.open)confirmGame(next)}catch{note('Neplatný soubor. Hra zůstala beze změny.')}file.value=''};
-  p('Na jiném zařízení, po přesunu souboru nebo změně adresy použij export a import.');button('Začít znovu v roce 1900','newGame',()=>confirmGame(G.create()));
+  p('Na jiném zařízení, po přesunu souboru nebo změně adresy použij export a import.');button('Začít znovu v roce 1900','newGame',()=>ui.table(d=>confirmGame(G.create(d)),profile!==0));
  }
- function open(i){tab=i;note('');$('heading').textContent=P.names[profile]+' · '+E.year(s);desk.replaceChildren();$('tabs').replaceChildren();
-  ['Firma','Bilance','Éry','Profily'].forEach((t,j)=>button(t,'tab'+j,()=>open(j),$('tabs'),i===j));[finance,accounts,timeline,profiles][i]();if(s.month>=E.END&&i===2)for(const b of desk.querySelectorAll('button'))b.disabled=true;if(!office.open)office.showModal();office.scrollTop=0}
- $('company').onclick=()=>open(0);$('calendar').onclick=()=>open(2);$('player').onclick=()=>open(3);$('closeOffice').onclick=()=>office.close();
+ function parcels(){const lots=s.assets.filter(Land.lot);h('Pozemky · '+lots.length);
+  if(!lots.length)return p('Stavět → Pozemky. Na louce nebo orné půdě lze založit farmu.');
+  for(const [i,a] of lots.entries()){
+   const onlyFarm=selected()==='agro';if(onlyFarm&&!a.farm&&(a.lease||!Farms.choices(a).length||Land.occupied(s,a)))continue;
+   const place=G.place(a.pid),v=Land.value(s,a),sale=Land.net(s,a),busy=Land.occupied(s,a),year=Ceny.rok(a.ready);
+   h(place.name+' · '+Land.soil(place,a)+' · '+Land.area(a).toLocaleString('cs-CZ')+' m²');
+   if(!onlyFarm){pair('Koupeno '+year,Ceny.castka(a.cost,year));pair('Dnes',v);pair('Zisk po 2 % v dnešních cenách',sale-a.cost);pair('Roční daň',Land.tax(s,a));pair('Odhad s nádražím a linkou',Land.value(s,a,true));
+   const history=[a.cost,...a.history,v],max=Math.max(...history),chart=add('canvas','',desk);chart.width=600;chart.height=86;chart.style.cssText='width:100%;height:52px;background:#10293a;border-radius:8px';
+   const ctx=chart.getContext('2d');ctx.strokeStyle='#7bf4bd';ctx.lineWidth=4;ctx.beginPath();history.forEach((n,j)=>ctx.lineTo(3+j*594/(history.length-1),81-76*n/max));ctx.stroke();
+   p(year+' → '+E.year(s)+' · ve stálých cenách: '+Ceny.kc(a.cost)+' → '+Ceny.kc(v));
+   }
+   const r=row();button('Ukázat','findLand'+i,()=>{office.close();api.fly({...World.offset(place,a.x,a.z),city:place},1.2,'city')},r);
+   if(s.month>=E.END)continue;
+   if(a.farm&&selected()==='estate'){p('Využívá farma. Správa: Zemědělství → Farmy.');continue}
+   if(a.farm){const [name,c]=Farms.crops[a.farm];h(name+' · '+Farms.tech(E.year(s))[0]);pair('Sklizeň · '+c,Ceny.cislo(Farms.tonnes(a.harvest||0))+" t");pair('Provoz včetně daně',a.run);p('Zásoba: '+(a.batch?.n||0)+' · Postav zastávku do 950 m a vyprav nákladní auto.');action('Ukončit farmu','stopFarm'+i,()=>Farms.start(s,a,null),row());continue}
+   if(busy){p('Využívá stavba nebo doprava.');continue}
+   if(!onlyFarm){action(a.lease?'Ukončit pacht':'Pronajmout','lease'+i,()=>Land.manage(s,a,'lease'),r);if(a.lease){pair('Pacht za měsíc',Math.ceil(a.cost*.008/12));continue}
+   const sell=button('Prodat za '+money(sale),'sellLand'+i,()=>{sell.textContent='Potvrdit prodej';sell.onclick=()=>{Land.manage(s,a,'sell');save();open(4)}},r);
+   const build=row(),kind=add('select','',build);kind.id='landKind'+i;
+   for(const t of Object.values(Realty.types))if((!selected()||selected()===Holding.owner({kind:t.key}))&&t.size<=.2*Math.min(a.nx,a.nz)&&!['quarter','parcel'].includes(t.key)&&E.year(s)>=Realty.since(t.key,place))add('option',t.name,kind).value=t.key;
+   button('Postavit','buildLand'+i,()=>{office.close();ops.develop(a,kind.value)},build);
+   }
+   const crops=Farms.choices(a);if(selected()!=='estate'&&crops.length){const rr=row(),pick=add('select','',rr);pick.id='crop'+i;for(const k of crops)add('option',Farms.crops[k][0],pick).value=k;
+    action('Založit farmu · '+money(Farms.price(a)),'farm'+i,()=>Farms.start(s,a,pick.value),rr,!Holding.allowed(s,'agro',Farms.price(a)))}
+  }
+ }
+ function portfolio(){const R=Realty,all=s.assets.filter(a=>!Land.lot(a)&&!Telecom.node(a)&&(!selected()||Holding.owner(a)===selected())),done=all.filter(a=>R.ready(s,a)&&R.types[a.kind].group!==3),sum=f=>all.reduce((n,a)=>n+f(a),0);
+  parcels();
+  h("Portfolio · "+all.length+" staveb");pair("Hodnota dnes",sum(a=>R.value(s,a)));
+  pair("Obsazenost hotových budov",done.length?Math.round(done.reduce((n,a)=>n+a.occ,0)/done.length)+" %":"—");
+  const uzaverka=n=>Ceny.castka(n,Ceny.rok(Math.max(0,s.month-1)));
+  const rep=s.holding.reports[0];if(rep){const [income,cost]=rep[selected()||'estate'];h('Poslední uzávěrka · '+date(s.month-1));pair('Příjmy',uzaverka(income));pair('Provoz a údržba',uzaverka(-cost));pair('Výsledek '+(selected()==='agro'?'zemědělství':'realit'),uzaverka(income-cost))}
+  for(const [i,a] of all.entries()){const t=R.types[a.kind],place=G.place(a.pid);
+   h(place.name+" · "+t.name+(a.kind==="quarter"?" · "+R.units(a)+" domů":""));
+   if(!R.ready(s,a)){p("Dokončení za "+(a.ready-s.month)+" měs. · pořizovací cena "+Ceny.castka(a.cost,Ceny.rok(a.ready-t.months)));continue}
+   pair(t.group===3?"Veřejná služba":"Obsazeno "+a.occ+" %",uzaverka(a.sales+a.rent-a.run)+" / měs.");
+   p("Nájem "+uzaverka(a.rent)+" · tržby "+uzaverka(a.sales)+" · údržba "+uzaverka(a.run)+(t.need?" · zboží: "+a.goods+" ks, potřeba "+t.need+" / měs.":""));
+   const r=row();button("Ukázat","showLot"+i,()=>{office.close();api.fly({...World.offset(place,a.x,a.z),city:place},1.6,"city")},r);
+   const sale=button("Prodat za "+money(R.value(s,a)),"sellLot"+i,()=>{sale.textContent="Potvrdit prodej";sale.onclick=()=>{R.sell(s,a);save();open(4)}},r);sale.disabled=s.month>=E.END;
+  }
+  if(selected()!=='estate'){h('Od pole do obchodu');p('Nejbližší zastávka do 950 m: z farmy mléko do mlékárny, výrobky k obchodu. Obilí → mlýn → pekárna, dobytek → jatka, třtina nebo cukrovka → cukrovar. Cukr a bavlnu přijímá továrna, ovoce tržnice i obchody. Centrum do 650 m vykupuje také. Pro každý úsek vyprav vlastní vůz. Nová auta a vlaky od roku 1930 chladí.')}if(selected()==='agro')return;
+  p('Pacht, farma nebo prodej půdy uzavřou historii staveb. Půda zdražuje hlavně s růstem města, krizí může zlevnit.');
+  h("Jak začít s realitami");p("Stavět → Bydlení. Ve městě vyber souš. Pro čtvrť klepni na dva protější rohy nebo zapni Kreslit a táhni šikmo přes 300 až 900 metrů na každou stranu. Otoč domy a potvrď cenu. Do konce měsíce lze stavbu vrátit.");
+  p("Přivez cestující do 950 m od domů. Práce, obchody a služby v okruhu 1,15 km zvednou nájem. Spoj elektrárnu s rozvody tím, že obě postavíš poblíž domů.");
+  p("Bez zboží centrum nevydělá. Postav sklad nebo továrnu u jedné zastávky a obchody u druhé. Sklad plní nejbližší stanici. Po dokončení otevři Linky a pošli od skladu nákladní auto se zbožím. Fungují i výrobky z průmyslu.");
+ }
+  const selected=()=>$('branch').value;
+ function switchTo(k){$('branch').value=k;$('branch').onchange();open(0)}
+ function dashboard(){const H=Holding,v=H.assets(s),sum=Object.values(v).reduce((a,b)=>a+b,0),k=selected(),f=s.holding.fund;
+  if(k){const [name,y,n,help,col]=H.branches[k];h(name+' · '+(f[k]==null?'od '+y:'v provozu'));p(help);
+   button('← Celý holding','all16',()=>switchTo(''));
+   if(f[k]==null)action('Založit · vklad '+money(n),'found16',()=>H.transfer(s,k,n),row(),E.year(s)<y||H.free(s)<n||s.month>=E.END);
+   else{pair('Investiční rezerva',f[k]);pair('Volné na stavění včetně rezervy',H.free(s,k));const r=row();
+    for(const delta of [5000,-5000])action((delta>0?'Přidat ':'Vrátit ')+money(Math.abs(delta)),'transfer'+delta,()=>H.transfer(s,k,delta),r,(delta>0?H.free(s):f[k])<5000||s.month>=E.END);
+    if(f[k])action('Vrátit vše','release16',()=>H.transfer(s,k,-f[k]),r,s.month>=E.END);
+   }
+   pair('Majetek',v[k]);const list=s.holding.reports.map(r=>r[k]);h('Poslední měsíc · bez úroku holdingu');
+   if(list.length){const [income,cost]=list[0],last=n=>Ceny.castka(n,Ceny.rok(s.month-1));pair('Tržby a nájmy',last(income));pair('Provoz',last(-cost));pair('Zisk',last(income-cost));
+    const chart=add('canvas','',desk);chart.width=560;chart.height=98;chart.style.width='100%';const c=chart.getContext('2d'),max=Math.max(1,...list.flat());c.fillStyle='#102736';c.fillRect(0,0,560,98);
+    list.reverse().forEach(([a,b],i)=>{const x=8+i*46;c.fillStyle=col;c.fillRect(x,92,16,-86*a/max);c.fillStyle='#f68574';c.fillRect(x+17,92,16,-86*b/max)});
+    p('Tržby a náklady (červeně) · až 12 měsíců ve stálých cenách zleva doprava.');
+   }else p('Graf tržeb a nákladů se objeví po měsíční uzávěrce.');
+   if(k==='transit')button('Spravovat linky','dispatch16',()=>{office.close();$('lines').click()});
+   if(k==='agro')p('Půdu kup v Realitách. Tady otevři kartu Farmy a vyber plodinu nebo stádo.');
+   if(k==='tel')network();return
+  }
+  const r=row(),input=add('input','',r);input.id='brand16';input.maxLength=42;input.value=s.holding.name;input.setAttribute('aria-label','Jméno holdingu');
+  action('Přejmenovat','rename16',()=>{s.holding.name=input.value.trim()||s.holding.name},r);
+  h('Majetek dcer · '+money(sum));const bar=add('div','',desk,'share16'),cards=add('div','',desk,'business16');
+  for(const id of H.keys){const [title,,deposit,,color]=H.branches[id],frac=sum?v[id]/sum:0;
+   add('span','',bar).style.cssText=`width:${frac*100}%;background:${color}`;
+   const b=button(title,'card-'+id,()=>switchTo(id),cards);b.style.borderColor=color;
+   add('small',f[id]==null?'Vklad '+money(deposit):money(v[id])+' · '+Math.round(frac*100)+' %',b);
+  }
+  pair('Hotovost holdingu',s.cash);if(s.past.length)pair('Zisk za minulý měsíc',Ceny.castka(E.operating(s.past[0]),Ceny.rok(s.month-1)));pair('Volné mimo rezervy',H.free(s));p('Jedna pokladna. Vklad zůstává dceři na stavby. První zakázka ji také založí a rovnou čerpá vklad. Provoz se platí společně, úvěr bere holding. Změna rezerv uzavře historii stavění.');finance()
+ }
+ function network(){const T=Telecom,net=T.stats(s);h('Pokrytí · '+net.subs.toLocaleString('cs-CZ')+' předplatitelů');
+  pair('Odhad za měsíc po údržbě',net.sales-net.run);
+  for(const [id,c] of Object.entries(net.cities))pair(G.place(id).name+' · '+Math.round(100*c.cover)+' %',c.subs.toLocaleString('cs-CZ')+' lidí');
+  p('Stavět → Sítě → Telefon. Na mapě vyber dvě města, v detailu spoj dva body. Ústředny se doplní. Tlačítko Signál ukáže pokrytí. Stožáry, vysílače i datová centra potřebují elektrárnu a rozvody do 1,8 km.');
+  p('Předplatné závisí na kapacitě, dosahu a stáří techniky. Obnova stojí 52 % původní ceny a uzavře historii.');
+  h('Starty · vlastní kosmodrom od 2120');p('Nejdřív v Holdingu na kartě Éry postav a zásob kosmodrom. Spojová družice a internet posílí dosah, GPS zrychlí odbavení vlaků.');
+  for(const [k,[name,y,cost]] of Object.entries(T.orbit)){
+   const b=button(name+' · '+y+' · '+money(cost),'launch-'+k,()=>{const r=T.launch(s,k);if(!r.error){office.close();ops.satellite(r)}},row());b.disabled=!!T.launch(s,k).error;
+  }
+  for(const [i,a] of T.items(s).entries()){
+   h(T.tech[a.kind][0]+' · '+G.place(a.pid).name+(a.to?' → '+G.place(a.to).name:''));pair('Stav techniky',T.node(a)&&!T.powered(s,a)?'Chybí elektřina':Math.round(100*T.health(s,a))+' %');
+   const r=row(),cost=Math.ceil(a.cost*.52);if(T.node(a))button('Ukázat','site'+i,()=>{office.close();api.fly({...World.offset(G.place(a.pid),a.x,a.z),city:G.place(a.pid)},1.25,'city')},r);
+   action('Obnovit · '+money(cost),'refit'+i,()=>T.refit(s,a),r,T.age(s,a)<1||!Holding.allowed(s,'tel',cost));
+  }
+ }
+ function open(i){tab=i;office.classList.toggle("wide19",i===6);note('');$('heading').textContent=P.names[profile]+' · '+E.year(s);desk.replaceChildren();$('tabs').replaceChildren();
+  const k=selected();$('heading').textContent=(k?Holding.branches[k][0]:s.holding.name)+' · '+E.year(s);
+  ['Firma','Bilance','Éry','Profily',k==='agro'?'Farmy':'Reality','Sítě','Trh'].forEach((t,j)=>{if(!k||[0,3,6].includes(j)||j===4&&['agro','estate'].includes(k)||j===2&&k==='transit')button(t,'tab'+j,()=>open(j),$('tabs'),i===j)});[dashboard,accounts,timeline,profiles,portfolio,network,ui.panel][i]();if(s.market.lost&&i!==3)for(const b of desk.querySelectorAll("button"))b.disabled=true;if(s.month>=E.END&&i===2)for(const b of desk.querySelectorAll('button'))b.disabled=true;if(!office.open)office.showModal();office.scrollTop=0}
+ $('company').onclick=()=>open(0);$('calendar').onclick=()=>open(selected()&&selected()!=='transit'?0:2);$('player').onclick=()=>open(3);$('closeOffice').onclick=()=>office.close();
  $('learn').onclick=()=>{coach=true;lastTask='';if(!s.lines.length&&!s.edges.length){api.fly(World.get('Praha'));ops.road()}};
  $('dismiss').onclick=()=>coach=false;
  function guide(){const road=s.edges.find(e=>e.kind==='road');
   const stage=s.income?3:s.lines.length?2:road?1:0,key=stage+':'+s.version+ops.paused;if(key===lastTask)return;lastTask=key;
-  const instructions=[['1 · Táhni silnici přes řeku. Nebo ti pomůžu postavit most.', 'Postavit most',()=>{const r=G.build(s,World.get('Praha'),'road',{x:-1.38,z:-.55},{x:.69,z:-.55});if(r.error)$('task').textContent=r.error}],
+  const instructions=[['1 · Klepni na oba břehy řeky. Nebo ti pomůžu postavit most.', 'Navrhnout most',()=>ops.bridge()],
    ['2 · Máš dvě zastávky! Otevři Linky a stiskni Vypravit.','Linky',()=>ops.dispatch(road)],
-   ['3 · Až autobus dojede, lidé zaplatí. '+(ops.paused?'Spusť čas.':'Zkus čas zrychlit.'),ops.paused?'Spustit':'Zrychlit',()=>$(ops.paused?'pause':'pace').click()],
+   ['3 · Za cestu zaplatí jen skuteční cestující. '+(ops.paused?'Spusť čas.':'Zkus čas zrychlit.'),ops.paused?'Spustit':'Zrychlit',()=>$(ops.paused?'pause':'pace').click()],
    ['Výborně! Už vyděláváš. Teď zkus vézt poštu.','Hotovo',()=>coach=false]];
   const [msg,label,fn]=instructions[stage];$('task').textContent=msg;$('assist').textContent=label;$('assist').onclick=fn;
  }
  const controls=['build','lines','learn','pace','pause'];let prevMonth=-1;
- function update(){if(!failed&&(version!==s.version||performance.now()-stamp>5000))save();
-  const done=s.month>=E.END,name=P.names[profile]+(failed?' ⚠':'');
-  if(prevMonth!==s.month){prevMonth=s.month;$('calendar').textContent=done?'Cíl · 2150':date(s.month)}
+ function update(){if(!failed&&(version!==G.revision(s)||performance.now()-stamp>5000))save();
+  ui.update();const done=s.month>=E.END||s.market.lost,name=P.names[profile]+(failed?' ⚠':'');
+  if(prevMonth!==s.month){prevMonth=s.month;$('calendar').textContent=s.market.lost?'Úpadek':done?'Cíl · 2150':date(s.month)}
   if($('player').textContent!==name)$('player').textContent=name;
   for(const id of controls)if($(id).disabled!==done)$(id).disabled=done;
   if(done&&!finished){finished=true;coach=false;ops.reset();save();if(!office.open||tab!==3)open(0)}

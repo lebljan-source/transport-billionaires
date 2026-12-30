@@ -1,6 +1,10 @@
 'use strict';
 // Floating origin tangent scene. Distant landscape is composited over the same geodetic centre.
-globalThis.makeLocal=function(place,view,season,planet,quality){
+// Stejný generátor pro okamžité sestavení i přípravu během přeletu.
+globalThis.makeLocal=function(...args){
+ const steps=prepareLocal(...args);let step;do step=steps.next();while(!step.done);return step.value;
+};
+globalThis.prepareLocal=function*(place,view,season,planet,quality){
  const T=THREE,{R,rad,wrap,clamp,height}=World,origin=place||{lat:view.lat,lon:view.lon,name:'Krajina'},p=origin;
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.004,125),fog=scene.fog=new T.FogExp2(0xb6dadd,.08);
  const key=new T.DirectionalLight(0xffe6c1,2.1),fill=new T.HemisphereLight(0xc8eeff,0xf5c689,1.66);key.position.set(-5,5,-2);key.castShadow=!!quality.shadow;
@@ -13,10 +17,11 @@ globalThis.makeLocal=function(place,view,season,planet,quality){
  const colA=new T.Color(snow?'#c3d3d5':desert?'#c29659':['#74ad52','#588849','#a6933e','#dae9ef'][season]),colB=new T.Color(snow?'#fafaf5':desert?'#e7c696':'#b0bf60');
  const colTmp=new T.Color(),fieldTint=new T.Color('#d9b866'),slope=new T.Color('#426b56'),ice=new T.Color('#e3ebe9');
  for(let i=0;i<pos.count;i++){
+  if(i%4096===0)yield;
   const x=hill(pos.getX(i)),z=hill(pos.getZ(i)),r=Math.hypot(x,z),rugged=clamp((r-5)/8,0,1);
   let h=height(p,x,z);
   h+=rugged*(1+Math.sin(.36*x+p.lon)*.39+Math.cos(.51*z+.46*x)*.36+Math.sin(z*1.3-x)*.16)*(1+peak/70);
-  if(ocean)h=-.12;
+  if(ocean)h=-.12;else if(place?.pop&&Plany.get(place)&&Math.max(Math.abs(x),Math.abs(z))<3.12)h=-.035;
   pos.setXYZ(i,x,h,z);
   const c=colTmp.copy(colA).lerp(colB,.35+.19*Math.sin(2.5*x+z)+.14*Math.sin(z*5.2-x*3)+.09*Math.cos(23*z));
   const field=Math.floor(x*1.6)+Math.floor(z*2.7)*31;
@@ -35,7 +40,10 @@ globalThis.makeLocal=function(place,view,season,planet,quality){
  }
  const ground=new T.Mesh(terrain,surfaces.material('land'));ground.receiveShadow=true;scene.add(ground);
  const game=TB.game,version=game.version,plan=Workshop.layout(game,place);
- const animate=ocean?()=>{}:makeModels(scene,p,season,clock,plan.clear,quality),traffic=Workshop.scenery(scene,plan);
+ yield;
+ const animate=ocean?()=>{}:yield* makeModels(scene,p,season,clock,plan.clear,quality);
+ yield;
+ const traffic=Workshop.scenery(scene,plan);
  const reflection=new T.WebGLRenderTarget(quality.mirror||1,quality.mirror*.6||1),mirror=new T.PerspectiveCamera(),screen={value:new T.Vector2()};
  const air=makeAir(scene,clock,planet.u.noise,season,quality);
  const poolGrid=quality.grid===256?192:80;
@@ -103,6 +111,6 @@ globalThis.makeLocal=function(place,view,season,planet,quality){
   if(fade){renderer.setRenderTarget(null);quad.material.opacity=1-clamp((d-10)/40,0,1);renderer.render(blendScene,ortho)}
   renderer.setClearColor(0x040d20);
  }
- function dispose(){air.dispose();for(const s of [scene,blendScene])s.traverse(o=>{o.geometry?.dispose();o.material?.dispose();if(o.isInstancedMesh)o.dispose()});reflection.dispose();rt.dispose();key.shadow.dispose();outer.shadow.dispose();surfaces.dispose()}
+ function dispose(){scene.userData.planTexture?.dispose();air.dispose();for(const s of [scene,blendScene])s.traverse(o=>{o.geometry?.dispose();o.material?.dispose();if(o.isInstancedMesh)o.dispose()});reflection.dispose();rt.dispose();key.shadow.dispose();outer.shadow.dispose();surfaces.dispose()}
  return {place,origin,scene,camera,ground,season,quality,draw,dispose};
 };

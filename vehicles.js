@@ -3,8 +3,10 @@
 globalThis.makeVehicle=function(scene,{l,points,reverse},kit){
  const T=THREE,pi=Math.PI,G=Transport,kind=Economy.family[l.vehicle],ink='#172634',coal='#232426',gold='#ecb045',rim='#b68245',white='#ffefc9',red='#c63524',glass='#244757',blue='#116271',glow='#fff9b1';
  const train=kind==='train',tram=kind==='tram',plane=kind==='plane',ship=kind==='ship',truck=kind==='truck',rail=train||tram;
- const units=[],moving=[];
- function unit(offset){const {part:B,finish,root}=kit(scene);root.scale.setScalar(.001);units.push({offset,root});
+ const units=[],moving=[],large=l.size==='L',small=l.size==='S';
+ const coupled=large&&(tram||kind==='bus'&&l.vehicle!=='bus');
+ function unit(offset){const {part:B,finish,root}=kit(scene);const k=train?1:small?.75:large&&!coupled?1.18:1;
+  root.scale.set(.001*k*(train||coupled?1:small?.81:large?1.26:1),.001*k,.001*k);units.push({offset,root});
   const C=(x,y,z,d,h,c,r=0,rx=0)=>B(x,y,z,d,h,d,c,0,r,'cyl',rx);
   function wheels(xs,r){for(const x of xs)for(const s of [-1,1]){
    C(x,r,s*22,r*2,7,coal,0,pi/2);C(x,r,s*26,r*1.54,2,train?red:rim,0,pi/2);C(x,r,s*27,r*.58,3,white,0,pi/2);
@@ -21,7 +23,11 @@ globalThis.makeVehicle=function(scene,{l,points,reverse},kit){
    for(let j=-2;j<=2;j++)C(j*19,73,0,7,5,rim);
    wheels([-w*.32,w*.32],11);
   }
-  if(!['bus','truck','train','tram','plane','ship'].includes(l.vehicle))modernVehicle({id:l.vehicle,kind,B,C,wheels,offset,kit,root,moving});
+  if(truck&&large){
+   B(52,18,0,94,10,46,ink);B(66,40,0,47,37,48,red);B(69,58,0,43,20,45,glass);B(65,70,0,48,6,51,white);
+   B(-35,45,0,139,47,49,blue);B(-35,69,0,140,4,50,white);B(-35,21,0,143,6,48,ink);
+   for(const s of [-1,1]){B(-35,36,25*s,139,4,2,gold);for(let i=-5;i<=5;i++)B(-35+i*12,49,25*s,2,34,2,glass);B(90,30,s*14,3,7,9,glow)}wheels([-86,-60,18,70],12);
+  }else if(!['bus','truck','lorry','train','tram','plane','ship'].includes(l.vehicle))modernVehicle({id:l.vehicle,kind,B,C,wheels,offset,kit,root,moving});
   else if(offset){
    if([G.people,G.mail].includes(l.cargo))coach(153,8,blue);
    else{B(0,20,0,141,12,51,ink);B(0,34,0,140,26,48,'#a24928');for(let i=-3;i<=3;i++)B(i*21,35,0,3,29,51,ink);wheels([-50,50],11);
@@ -74,6 +80,13 @@ globalThis.makeVehicle=function(scene,{l,points,reverse},kit){
    for(const x of [-56,-18]){C(x,101,0,23,56,red);C(x,129,0,24,12,ink)}
    B(89,88,0,4,111,4,rim);B(76,138,0,25,15,2,red);for(const s of [-1,1])B(-107,2,s*49,135,2,5,'#cce8cd',s*.19);
   }else{coach(121,6,'#df761f');B(68,31,0,22,22,37,gold);B(80,31,0,3,16,23,ink);for(const s of [-1,1])B(80,32,s*16,6,7,6,glow);B(-8,74,0,76,8,35,wood())}
+  if(large&&l.vehicle==='bus'){
+   B(0,84,0,117,25,48,white);B(0,74,0,122,5,50,red);B(0,100,0,125,7,51,ink);
+   for(const s of [-1,1]){B(s*58,86,0,3,15,37,glass);for(let j=-3;j<=3;j++)B(j*16,86,24*s,12,16,2,glass);B(0,96,24*s,119,2,2,gold)}
+  }
+  if(large&&l.vehicle==='jet')for(const s of [-1,1]){C(-33,26,s*109,19,38,blue,pi/2);B(-49,49,s*122,14,18,3,gold)}
+  if(large&&l.vehicle==='ship')for(const s of [-1,1]){B(-29,78,s*30,116,7,5,white);for(let j=-6;j<=1;j++)B(j*13,71,s*30,2,12,2,rim)}
+  if(coupled&&!offset)for(let i=0;i<5;i++)B(-72-i*4,40,0,3,49,43,i%2?ink:'#566370');
   finish();
   // The key shadow is baked. Moving machines instead carry a small contact shadow.
   root.traverse(o=>{if(o.isMesh)o.castShadow=false});
@@ -87,7 +100,8 @@ globalThis.makeVehicle=function(scene,{l,points,reverse},kit){
   }
  }
  function wood(){return '#955932'}
- unit(0);if(train){unit(.173);unit(.335)}
+ unit(0);if(train)for(let i=0;i<(l.cars||2);i++)unit(.173+.162*i);
+ if(coupled)unit(tram?.173:.156);
  const lengths=[0];for(let i=1;i<points.length;i++)lengths.push(lengths[i-1]+G.dist(points[i-1],points[i]));const size=lengths.at(-1);
  function pose(root,d,dir){let i=1;while(i<points.length-1&&lengths[i]<d)i++;
   const a=points[i-1],b=points[i],span=Math.max(1e-6,lengths[i]-lengths[i-1]),q=(d-lengths[i-1])/span;

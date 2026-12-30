@@ -1,0 +1,18 @@
+#branch{max-width:145px;width:auto;background:#102f40;color:#83f5db;border:1px solid #67e9c859;border-radius:12px;padding:0 6px;font-weight:650;height:36px}
+#coverage[aria-pressed=true]{color:#10262d;background:var(--mint)}
+#tools [hidden],#sectors [hidden],#lines[hidden],#learn[hidden]{display:none!important}
+#builder.atlasOnly #sectors:has(#sector5:not([hidden])){display:flex;grid-column:1/-1;margin:auto;grid-row:auto}
+#builder.atlasOnly #sectors button:not(#sector0,#sector5){display:none}
+#builder #sectors{overflow:auto;justify-content:safe center}#sectors button{flex-shrink:0}
+#desk .share16{display:flex;border-radius:10px;height:12px;background:#224050;overflow:hidden;margin:12px 0}
+#desk .business16{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#desk .business16 button{min-width:0;height:auto;padding:12px;text-align:left;background:#133647;border-left:3px solid;white-space:normal;overflow-wrap:anywhere}
+#desk .business16 small{display:block;color:#a6c6d6;margin-top:5px}
+#desk #brand16{padding:9px;font:inherit;color:white;border:1px solid #81dcc770;background:#0b2735;border-radius:12px;width:min(60%,300px)}
+@media(max-width:850px){#companyBar{max-width:96vw;overflow:auto;scrollbar-width:none}#companyBar button{padding-inline:7px;flex-shrink:0}#branch{max-width:104px;flex-shrink:0}}
+@media(max-width:520px){#companyBar button{font-size:11px;padding-inline:5px}#branch{max-width:82px;font-size:12px}}
+
+#desk canvas{position:static;inset:auto;height:auto;display:block;pointer-events:none}
+
+@media(min-width:751px) and (max-width:1070px){#companyBar button{padding-inline:5px;font-size:12px}#branch{max-width:78px}#companyBar #learn{font-size:0}#learn:after{content:"Rady";font-size:12px}}
+#heat17 path{stroke:#082939;stroke-width:1px;paint-order:stroke fill}#roster .area17>div{padding:5px 0;border-bottom:1px solid #ffffff25}
