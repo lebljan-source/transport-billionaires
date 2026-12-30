@@ -1,6 +1,6 @@
 'use strict';
 // Pure simulation. All persistent values are JSON, positions are local km.
-if(typeof module!=="undefined"&&module.exports)require("./demand");
+if(typeof module!=="undefined"&&module.exports){require("./demand");require("./cesta");}
 if(typeof module!=='undefined'&&module.exports)require('./sizes');
 globalThis.Transport=(()=>{
  const {height,wet,river,distance,clamp,places}=World;
@@ -11,7 +11,7 @@ globalThis.Transport=(()=>{
  const recipes={uhlí:'ocel',ruda:'ocel',ocel:'stroje',obilí:'mouka',ropa:'palivo',dřevo:'nábytek'};
  const products=['ocel','stroje','mouka','palivo','nábytek'];
  const keys=Object.keys(fleet);
- function create(d){const market=Market.init(d,d==null),cash=Market.rules({market}).capital;return {...E.init(),market,racing:d!=null,assets:[],cash,record:cash,next:1,version:0,stops:[],edges:[],lines:[],stocks:{},income:0,delivered:{},time:0,last:null}}
+ function create(d){const market=Market.init(d,d==null),cash=Market.rules({market}).capital;return {...E.init(),koleje23:true,market,racing:d!=null,assets:[],cash,record:cash,next:1,version:0,stops:[],edges:[],lines:[],depot:[],plots24:[],stocks:{},income:0,delivered:{},time:0,last:null}}
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),mix=(a,b,t)=>a+(b-a)*t;
  function point(a,b,t){return {x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),y:mix(a.y||0,b.y||0,t)}}
  function segment(q,a,b){const t=clamp(((q.x-a.x)*(b.x-a.x)+(q.z-a.z)*(b.z-a.z))/(dist(a,b)**2||1),0,1);return dist(q,point(a,b,t))}
@@ -28,6 +28,7 @@ globalThis.Transport=(()=>{
    x=p.pop?river(p,z):-.71;
    if(!Number.isFinite(x)||Math.abs(x-q.x)>.52)return {error:'Klikni blíž k vodě.'};
   }else if(wet(p,x,z))return {error:'Začni i skonči na souši. Přes vodu vznikne most.'};
+  if(s.market.bot==null&&Market.others(s).some(b=>b.stops.some(a=>a.pid===p.id&&dist(a,{x,z})<(kind==="air"?.55:.21))))return {error:"Tady stojí cizí stanice. Zvol sousední místo."};
   if(local.some(a=>dist(a,{x,z})<((a.kind==='air'||kind==='air')?.37:.16)))return {error:'Příliš blízko jiné stanice.'};
   if(Realty.conflict(s,p,{x,z},kind==="air"?.36:.065))return {error:"Pozemek už má budovu."};
   return {x,z,y:kind==='sea'?0:height(p,x,z)+.017,pid:p.id,kind};
@@ -125,7 +126,7 @@ globalThis.Transport=(()=>{
   const edges=r.edges||(r.edge?[r.edge]:[]);
   if(r.stops.some(a=>a.id)||edges.some(e=>e.id||[e.a,e.b].some(a=>!r.stops.includes(a)&&!s.stops.includes(a))))return {error:'Návrh už neplatí.'};
   for(const a of r.stops){a.built=s.month;a.id=s.next++;s.stops.push(a)}
-  for(const e of edges){e.built=s.month;e.id=s.next++;e.a=e.a.id;e.b=e.b.id;s.edges.push(e)}
+  for(const e of edges){if(e.remote&&s.market.bot!=null)e.lane=.18*(1+s.market.bot);e.built=s.month;e.id=s.next++;e.a=e.a.id;e.b=e.b.id;s.edges.push(e)}
   E.book(s,'investment',r.cost);remember(s,r.stops,r.edge,r.cost,false,-1,edges);return r;
  }
  function hit(s,p,q){return nearest(s.stops.filter(a=>a.pid===p.id),q,.126)||s.edges.find(e=>!e.remote&&e.pid===p.id&&e.points.some((b,i)=>i&&segment(q,e.points[i-1],b)<.085))}
@@ -134,7 +135,7 @@ globalThis.Transport=(()=>{
   if(!obj)return 'Klikni na vlastní stavbu.';
   if(obj.id===s.port?.id)return 'Tady stojí kosmodrom.';
   if(s.lines.includes(obj)){E.book(s,'resale',E.prodej(s,obj));s.lines.splice(s.lines.indexOf(obj),1);s.version++;return null}
-  if(s.lines.some(l=>l.a===obj.id||l.b===obj.id||l.edges.includes(obj.id)))return 'Nejdřív zruš linku.';
+  if(s.lines.some(l=>Linky.ids(l).includes(obj.id)||l.edges.includes(obj.id)))return 'Nejdřív zruš linku.';
   const edge=s.edges.includes(obj),list=edge?s.edges:s.stops,index=list.indexOf(obj);
   if(index<0)return 'Stavba nenalezena.';
   if(!edge&&s.edges.some(e=>e.a===obj.id||e.b===obj.id))return 'Nejdřív zbourat připojené úseky.';
@@ -143,6 +144,7 @@ globalThis.Transport=(()=>{
  // Undo only the transaction, not the clock, other lines, loans or deliveries.
  function blocked(s,t,redo){
   if(t.month!==s.month||s.month>=E.END)return 'Herní měsíc skončil.';
+  if(t.guard)return t.guard();
   const {stops,edges}=t;
   if(redo&&t.debit&&!Holding.allowed(s,t.debit.k,t.cost))return 'Chybí peníze.';
   if(t.upgrade){
@@ -182,6 +184,7 @@ globalThis.Transport=(()=>{
  function replay(s,redo){
   const r=candidate(s,redo);if(r.error)return r;
   const h=journal(s),[t]=(redo?h.redo:h.undo).splice(r.i,1),{stops,edge,edges}=t;
+  if(t.apply){t.apply(redo);(redo?h.undo:h.redo).push(t);h.epoch++;return r}
   if(t.upgrade){for(const x of t.upgrade.items)if(redo)x.expanded=true;else delete x.expanded}
   else if(t.network)Telecom.apply(s,t.network,redo);
   else if(t.asset){if(redo)s.assets.push(t.asset);else s.assets.splice(s.assets.indexOf(t.asset),1)}
@@ -203,11 +206,23 @@ globalThis.Transport=(()=>{
   (redo?h.undo:h.redo).push(t);h.epoch++;s.version+=redo?1:-1;return r;
  }
  // Dijkstra over shared terminals. Crossings without a station are grade-separated in the graph.
- function route(s,a,b){
+ function route(s,a,b,existing=false){
+  if(a?.idle||b?.idle||s.edges.some(e=>e.idle&&[e.a,e.b].includes(a?.id)&&[e.a,e.b].includes(b?.id)))return {error:'Nejdřív obnov odstavenou stavbu.'};
+  if(s.edges.some(e=>e.idle)||s.stops?.some(t=>t.idle)){
+   const closed=new Set(s.stops?.filter(t=>t.idle).map(t=>t.id));
+   s={...s,stops:s.stops?.filter(t=>!t.idle),edges:s.edges.filter(e=>!e.idle&&!closed.has(e.a)&&!closed.has(e.b))};
+  }
+  if(s.stops&&(!s.stops.includes(a)||!s.stops.includes(b)))return {error:"Vyber vlastní stanice."};
   if(!a||!b||a===b||a.kind!==b.kind)return {error:'Vyber dvě různé stanice stejného typu.'};
   const p=place(a.pid),q=place(b.pid),external=p!==q,kind=a.kind;
   if(kind==='air'||kind==='sea'||external&&!s.edges.some(e=>e.remote))return lease();
   function lease(){
+   if(external&&s.stops&&["rail","road"].includes(kind)){
+    if(existing)return {error:'Chybí úsek. Nejdřív ho postav.'};
+    const e=Cesta.spoj(a,b);if(!e)return {error:"Nenalezena souvislá pozemní cesta."};
+    const r={km:e.km,external,points:[],edges:[],fee:e.cost+Cesta.krizeni(s,e)};
+    Object.defineProperty(r,"buildEdge",{value:e});return r;
+   }
    if(kind==='sea'&&external&&(![p,q].every(x=>x.kind==='přístav')))return {error:'Mezi oblastmi plují lodě jen z mořských doků do doků.'};
    const km=external?distance(p,q):dist(a,b),points=[];
    if(!external)for(let i=0;i<=80;i++){
@@ -268,11 +283,13 @@ globalThis.Transport=(()=>{
  }
  function launch(s,vehicle,aid,bid,cargo,size='M',cars){
   const a=stop(s,aid),b=stop(s,bid),r=route(s,a,b);if(r.error)return r;
+  if(s.lines.length+(s.depot?.length||0)>=500)return {error:'Vozový park je plný.'};
   if(!options(a,b,vehicle,s).includes(cargo))return {error:'Tento vůz nebo cíl náklad nepřijímá.'};
   if(!E.allowed(s,vehicle,a,b))return {error:'Tento stroj ještě není dostupný.'};
   const x=Sizes.spec(vehicle,size,cars),q=Sizes.needs(s,a,b,r,x);if(q.error||q.cost)return {error:q.error||q.name};
   const cost=x.price+r.fee;
   if(!Holding.allowed(s,"transit",cost))return {error:'Chybí peníze na vozidlo a trasu.'};
+  if(r.buildEdge){const e=r.buildEdge;if(s.market.bot!=null)e.lane=.18*(1+s.market.bot);if(x.size==="L"&&e.kind==="road")e.expanded=true;e.id=s.next++;e.built=s.month;s.edges.push(e);r.edges.push(e.id);r.fee=0}
   const line={id:s.next++,a:aid,b:bid,vehicle,cargo,...r,dir:1,t:0,wait:1.6,load:0,trips:0,income:0,
    built:s.month,born:s.month,spent:0};Sizes.setup(line,r,x);
   // Lines and construction share the ID sequence. A launch starts a new branch.
@@ -297,7 +314,10 @@ globalThis.Transport=(()=>{
  }
  function arrive(s,l){
   l.dir*=-1;const a0=source(s,l);l.wait=1.6;
-  if(a0.kind==='rail'&&s.holding.fund.tel!=null)l.wait/=1+Telecom.signal(s,a0.pid)*.65+Telecom.stats(s).nav*.28;l.trips++;const n=l.load;l.load=0;if(!n)return;
+  if(a0.kind==='rail'&&s.holding.fund.tel!=null)l.wait/=1+Telecom.signal(s,a0.pid)*.65+Telecom.stats(s).nav*.28;l.trips++;Cesta.plat(s,l);const n=l.load;l.load=0;if(!n)return;
+  deliver(s,l,n);
+ }
+ function deliver(s,l,n){
   const a=source(s,l),p=place(a.pid),c=l.cargo;
   if(!Demand.accepts(s,l)||Demand.human(c)&&!Demand.pair(s,l).interest)return;
   const {count,paid}=Demand.receipt(s,l,n);
@@ -322,16 +342,19 @@ globalThis.Transport=(()=>{
  function tick(s,dt){
   s.time+=dt;
   for(const key in s.stocks){const bin=s.stocks[key];for(const c in bin)if(!Demand.human(c)&&!products.includes(c)&&c!=="zboží")bin[c]=Math.min(Math.max(180,bin[c]),bin[c]+dt*(3.4))}
-  for(const l of s.lines){if(Safety.blocked(s,l))continue;let left=dt;
+  for(const l of s.lines){if(Safety.blocked(s,l))continue;
+   const host=Cesta.host(s,l);if(host&&(host.e.damage||stop(host.t,host.e.a).damage||stop(host.t,host.e.b).damage))continue;let left=dt;
    while(left>0){
-    if(l.wait>0){const t=Math.min(l.wait,left);l.wait-=t;left-=t;if(!l.wait)load(s,l)}
-    else{const rest=(l.dir===1?1-l.t:l.t)*l.duration;
-     if(left<rest){l.t+=l.dir*left/l.duration;break}
-     l.t=l.dir===1?1:0;left-=rest;arrive(s,l);
+    if(l.wait>0){const t=Math.min(l.wait,left);l.wait-=t;left-=t;if(!l.wait)l.via?Linky.board(s,l,load):load(s,l)}
+    else{const target=l.via?Linky.next(l):l.dir===1?1:0,rest=Math.abs(target-l.t)*l.duration;
+     if(left+1e-10<rest){l.t+=l.dir*left/l.duration;break}
+     l.t=target;left-=rest;if(l.via)Linky.arrive(s,l,deliver);else arrive(s,l);
     }
    }
   }
  }
- return {settle(s){const h=journal(s);h.undo.length=h.redo.length=0;h.epoch++;s.version++},revision:s=>s.version+':'+epoch(s),preview:(s,redo=false)=>candidate(s,redo),undo:s=>replay(s,false),redo:s=>replay(s,true),
+ function record(s,t){const h=journal(s);h.undo.push(t);if(h.undo.length>50)h.undo.shift();h.redo.length=0;h.epoch++}
+ return {record,settle(s){const h=journal(s);h.undo.length=h.redo.length=0;h.epoch++;s.version++},revision:s=>s.version+':'+epoch(s),preview:(s,redo=false)=>candidate(s,redo),undo:s=>replay(s,false),redo:s=>replay(s,true),
   create,accept,directions,exit,profile,plan,build,stop,hit,remove,segment,point,dist,place,route,options,expand,replace,launch,step,stock,people,mail,fleet,recipes,stopTypes,products};
 })();
+if(typeof module!=='undefined'&&module.exports){require('./linky');require('./depo')}

@@ -6,7 +6,7 @@ globalThis.bloky=function*({scene,p,year,pop,era,put,boxG,roofG,winMat,tree,icon
  const palettes={'pavlače':['#f4cb85','#f8e6ce','#de9577','#b2d8be'],'řadovky':['#a5573e','#804331','#c28154'],'mansardy':['#efe4c8','#f4e3bf','#d9c6ae'],'brownstony':['#934f35','#743e34','#bc6c43'],'verandy':['#ffeece','#d3f0e2','#f4bb8a'],'moskevské bloky':['#edd194','#d57355','#f0e3c9'],'mačija':['#7b5543','#d5bb90','#efe1bc'],'patia':['#fbcc83','#e5ac7d','#f3dfc5']};
  const pick=a=>a[Math.floor(rng()*a.length)],T=THREE,old=year<1950,east=style==='mačija',us=style==='brownstony',oz=style==='verandy',paris=style==='mansardy',london=style==='řadovky',prg=style==='pavlače',mos=style==='moskevské bloky';
  const box=(x,y,z,w,h,d,c,a=0)=>put(boxG,x,y,z,w,h,d,c,a);
- const used=new Set(),routes=[],lots=[],icons=Monuments.active(p,year),positions={castle:[-1.49,-.46],zizkov:[2.15,.66],opera:[.58,-1.27],empire:[-.06,-.61],liberty:[-5.01,5.98],clock:[-1.37,.82],shard:[1.26,.4],eiffel:[-3.23,-.04]};
+ const used=new Set(),routes=[],lots=[],icons=Monuments.active(p,year),positions=Corridor.pozice;
  function reserve(x,z,r){for(let i=Math.floor((x-r)*18);i<=Math.floor((x+r)*18);i++)for(let j=Math.floor((z-r)*18);j<=Math.floor((z+r)*18);j++)used.add(i*1000+j)}
  function free(x,z){return !used.has(Math.floor(x*18)*1000+Math.floor(z*18))&&!m.wet(x,z)&&!clear(x,z,.052)}
  for(let j=0;j<icons.length;j++){

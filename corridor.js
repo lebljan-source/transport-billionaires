@@ -54,13 +54,37 @@ globalThis.Corridor=(()=>{
   return {km,bridge,tunnel,cost:Math.ceil(rate*(km+bridge*2+tunnel*3.2))};
  }
  const bearing=(p,q)=>(Math.round(Math.atan2(wrap(q.lon-p.lon)*Math.cos(p.lat*rad),q.lat-p.lat)*4/Math.PI)+8)%8;
- function plan(s,mode,via){
+ const pozice={castle:[-1.49,-.46],zizkov:[2.15,.66],opera:[.58,-1.27],empire:[-.06,-.61],liberty:[-5.01,5.98],clock:[-1.37,.82],shard:[1.26,.4],eiffel:[-3.23,-.04]};
+ function plan(s,mode,via,volba={}){
   const G=Transport,kind=mode==='fast'?'rail':mode,stops=[],edges=[],cities=via.filter(p=>p.id);
-  if(!['rail','road'].includes(kind)||mode==='fast'&&Economy.year(s)<1964)return {error:'Tento druh trasy zatím není dostupný.'};
+  if(!['rail','road','sea','air'].includes(kind)||mode==='fast'&&Economy.year(s)<1964)return {error:'Tento druh trasy zatím není dostupný.'};
   if(!via[0]?.id||!via.at(-1)?.id||cities.length<2||new Set(cities).size!==cities.length)return {error:'Vyber různá místa.'};
   function terminal(p,q){let a=s.stops.find(x=>x.pid===p.id&&x.kind===kind);if(a)return a;
-   for(let i=0;i<32;i++){const pos={x:.25+.25*(i%4),z:.24*(Math.floor(i/4)-2)},r=G.plan(s,p,kind,pos);
-    if(r.stops){a=r.stops[0];a.dir=bearing(p,q);stops.push(a);return a}}
+   const rok=Economy.year(s),plan=globalThis.Plany?.get(p),dir=bearing(p,q),sea=kind==="sea",air=kind==="air";
+   const r=p.pop?Math.min(2.15,.42+.88*Math.sqrt(Economy.population(s,p)/1e6)+Math.min(130,rok-1900)*.005):.8;
+   const m=p.pop?Monuments.active(p,rok).map(({model},j)=>pozice[model]||[.43+j*.53,-.42]):[];
+   const obs=Market.others(s).flatMap(b=>b.stops.filter(t=>t.pid===p.id));
+   const list=[];
+   for(let i=0;i<96;i++){
+    const angle=(dir+(i%2?1:-1)*Math.ceil((i%24)/2)/3)*Math.PI/4,d=(air?r+.38:r)+[0,-.17,.23,.46][Math.floor(i/24)];
+    const z=sea?((i%2?-1:1)*Math.ceil(i/2)*.059):-Math.cos(angle)*d;
+    const x=sea?p.pop?World.river(p,z):-.71:Math.sin(angle)*d;
+    if(!Number.isFinite(x)||obs.some(v=>Math.hypot(x-v.x,z-v.z)<(air?.7:.35)))continue;
+    const u={x,z,dir};if(m.some(([a,b])=>Math.hypot(a-x,b-z)<(air?.65:.47)))continue;
+    if(!sea&&[-.18,0,.18].some(h=>{const v=G.exit(u,h);return [-.16,0,.1].some(w=>{const g=G.exit({...v,dir:dir+2},w);return World.wet(p,g.x,g.z)})}))continue;
+    const b=G.plan(s,p,kind,u).stops?.[0];if(!b)continue;
+    let score=i%24*.02+Math.abs(Math.hypot(b.x,b.z)-r)*.36;
+    if(plan){let near=.5;for(const road of plan.roads)if(road.from<=rok&&Math.abs(road.x-x)<near)near=Math.min(near,Math.hypot(road.x-x,road.z-z));score+=near*.46}
+    list.push({b,score});if(list.length>=24)break;
+   }
+   list.sort((a,b)=>a.score-b.score);if(!list.length)return;
+   a=list[(volba[p.id]||0)%list.length].b;stops.push(a);return a;
+  }
+  if(kind==="air"||kind==="sea"){
+   if(via.length!==2)return {error:"Vyber dva koncové body."};
+   if(!terminal(via[0],via[1])||!terminal(via[1],via[0]))return {error:"Není vhodný prostor pro obě stanice."};
+   if(!stops.length)return {error:"Obě stanice už stojí."};
+   return Land.quote(s,{cost:stops.length*G.stopTypes[kind][1],stops,edges:[]});
   }
   let a=terminal(via[0],via[1]),nodes=[];
   for(let i=1;i<via.length;i++){
@@ -74,5 +98,5 @@ globalThis.Corridor=(()=>{
   const cost=edges.reduce((n,e)=>n+e.cost,stops.length*G.stopTypes[kind][1]);
   const r=Land.quote(s,{cost,stops,edges,edge:edges[0]});if(r.cost>s.cash)r.error='Chybí peníze.';return r;
  }
- return {land,plan,measure,bearing,load};
+ return {land,plan,measure,bearing,load,path,pozice};
 })();

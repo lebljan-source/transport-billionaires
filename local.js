@@ -15,13 +15,17 @@ globalThis.prepareLocal=function*(place,view,season,planet,quality){
  const terrain=new T.PlaneGeometry(1,1,quality.grid,quality.grid);terrain.rotateX(-Math.PI/2);
  const pos=terrain.attributes.position,cols=[],hill=c=>Math.sign(c)*(Math.abs(c)*10+Math.abs(c*2)**8*32);
  const colA=new T.Color(snow?'#c3d3d5':desert?'#c29659':['#74ad52','#588849','#a6933e','#dae9ef'][season]),colB=new T.Color(snow?'#fafaf5':desert?'#e7c696':'#b0bf60');
+ function relief(x,z){
+  if(ocean)return -.12;
+  const rugged=clamp((Math.hypot(x,z)-5)/8,0,1);
+  return height(p,x,z)+rugged*(1+Math.sin(.36*x+p.lon)*.39+Math.cos(.51*z+.46*x)*.36+Math.sin(z*1.3-x)*.16)*(1+peak/70);
+ }
  const colTmp=new T.Color(),fieldTint=new T.Color('#d9b866'),slope=new T.Color('#426b56'),ice=new T.Color('#e3ebe9');
  for(let i=0;i<pos.count;i++){
   if(i%4096===0)yield;
   const x=hill(pos.getX(i)),z=hill(pos.getZ(i)),r=Math.hypot(x,z),rugged=clamp((r-5)/8,0,1);
-  let h=height(p,x,z);
-  h+=rugged*(1+Math.sin(.36*x+p.lon)*.39+Math.cos(.51*z+.46*x)*.36+Math.sin(z*1.3-x)*.16)*(1+peak/70);
-  if(ocean)h=-.12;else if(place?.pop&&Plany.get(place)&&Math.max(Math.abs(x),Math.abs(z))<3.12)h=-.035;
+  let h=relief(x,z);
+  if(place?.pop&&Plany.get(place)&&Math.max(Math.abs(x),Math.abs(z))<3.12)h=-.035;
   pos.setXYZ(i,x,h,z);
   const c=colTmp.copy(colA).lerp(colB,.35+.19*Math.sin(2.5*x+z)+.14*Math.sin(z*5.2-x*3)+.09*Math.cos(23*z));
   const field=Math.floor(x*1.6)+Math.floor(z*2.7)*31;
@@ -39,7 +43,7 @@ globalThis.prepareLocal=function*(place,view,season,planet,quality){
   scene.add(outer);
  }
  const ground=new T.Mesh(terrain,surfaces.material('land'));ground.receiveShadow=true;scene.add(ground);
- const game=TB.game,version=game.version,plan=Workshop.layout(game,place);
+ const game=TB.game,version=game.version,plan=Workshop.layout(game,p,relief);scene.userData.koridory=plan.edges.length;
  yield;
  const animate=ocean?()=>{}:yield* makeModels(scene,p,season,clock,plan.clear,quality);
  yield;

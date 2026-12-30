@@ -33,7 +33,7 @@ globalThis.Sizes=(()=>{
   if(!x||x.year>E.year(s))return {error:'Tato velikost ještě není dostupná.'};
   const [name,base]=requirements[a.kind],items=[];
   if(x.size==='L'&&x.f!=='bus'&&x.f!=='tram'){
-   items.push(...[a,b].filter(t=>!t.expanded));
+   items.push(...(r.via?r.via.map(id=>Transport.stop(s,id)):[a,b]).filter(t=>!t.expanded));
    if(a.kind==='road')items.push(...s.edges.filter(e=>r.edges.includes(e.id)&&!e.expanded));
   }
   const cost=items.reduce((sum,t)=>sum+(t.points?Math.ceil(460*t.km):base),0);

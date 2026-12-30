@@ -83,8 +83,8 @@ globalThis.Demand=(()=>{
  function pair(s,l){
   const G=Transport,a=G.stop(s,l.a),b=G.stop(s,l.b),A=area(s,a),B=area(s,b),v=service(s,l);
   let peers=0,feeds=0;
-  for(const m of s.lines)if(m!==l&&m.cargo===l.cargo){const c=G.stop(s,m.a),d=G.stop(s,m.b);
-   const match=Math.max(overlap(s,a,c)*overlap(s,b,d),overlap(s,a,d)*overlap(s,b,c));
+  for(const m of s.lines)if(m!==l&&m.id!==l.id&&!m.transfer&&m.cargo===l.cargo){const c=G.stop(s,m.a),d=G.stop(s,m.b);
+   const match=m.via?Market.match(s,l,s,m):Math.max(overlap(s,a,c)*overlap(s,b,d),overlap(s,a,d)*overlap(s,b,c));
    if(match)peers+=match*Math.min(2,Math.sqrt(m.speed/l.speed));
    else if([m.a,m.b].some(id=>id===l.a||id===l.b))feeds++;
   }

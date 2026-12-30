@@ -25,10 +25,14 @@ globalThis.Workshop=(()=>{
    const a=pts[i-1],b=pts[i],m=G.point(a,b,.5),ang=yaw(a,b),l=G.dist(a,b),slope=Math.atan2(b.y-a.y,l),len=Math.hypot(l,b.y-a.y);
    const beam=(h,z,d,c,th=.007,r=slope,L=len+.002)=>part(m.x+Math.sin(ang)*z,m.y+h,m.z+Math.cos(ang)*z,L,th,d,c,ang,r);
    beam(-.011,0,w,rail?'#736352':'#434e5b',.021);
+   if(i%4===1)beam(.002,w/2-.003,.009,e.color,.006,slope,.032);
+   if(a.h!=null&&a.form!=="bridge"&&a.form!=="tunnel"){
+    const h=Math.max(.018,m.y-(a.h+b.h)*.5);beam(-h*.5-.011,0,w+.022,"#8d8272",h);
+   }
    if(rail)beam(.001,0,.088,wood,.006,slope,.017);else if(i%2)beam(.001,0,.004,ivory,.002,slope,.029);
    for(const s of [-1,1])beam(rail?.007:.001,s*(rail?.024:.055),.005,rail?'#bcc5c1':ivory,rail?.008:.002);
    if(a.form==='bridge'||b.form==='bridge'){
-    const floor=World.height(G.place(e.pid),m.x,m.z),H=m.y-floor;
+    const floor=Math.min(m.y-.016,a.h??World.height(e.origin,m.x,m.z)),H=m.y-floor;
     if(i%4===0)part(m.x,m.y-H/2-.012,m.z,.047,H,w+.012,'#b49a7b',ang);
     for(const s of [-1,1]){
      if(i%3===0)part(m.x+Math.sin(ang)*s*w/2,m.y+.052,m.z+Math.cos(ang)*s*w/2,.006,.007,.006,light,ang);
@@ -63,12 +67,46 @@ globalThis.Workshop=(()=>{
    B(0,.083,-.102,w,.012,.073,teal);B(0,.076,-.073,w-.01,.005,.006,light);
    B(0,.021,-.11,.084,.013,.016,wood);B(w*.55,.056,-.081,.006,.118,.006,ink);B(w*.55,.114,-.081,.039,.031,.009,brass);
   }
-  if(rail||air||dock){const z=dock?-.206:-.177;
-   B(0,.049,z,.182,.098,.078,'#c3744c');B(0,.1,z,.203,.016,.104,ink);
-   for(let i=-2;i<=2;i++)B(i*.034,.054,z+.04,.018,.044,.004,light);
-   for(const s of [-1,1])B(0,.119,z+s*.023,.21,.012,.063,teal,0,0,'box',s*.53);
+  const city=G.place(a.pid),year=Economy.year(a.owner),region=Chronicle.region(city),modern=year>=1960;
+  const wall=modern?"#9dbbc5":({north:"#aa533d",europe:"#e6bb7c",east:"#e8ddd0",pacific:"#cb9371"})[region]||"#e3bd89";
+  const tile=modern?ink:region==="europe"?"#a44632":teal,z=dock?-.206:air?-.196:-.177;
+  const w=rail?.235:air?.26:.158;
+  B(0,.049,z,w,.098,.078,wall);B(0,.1,z,w+.023,.016,.104,ink);
+  for(let i=-2;i<=2;i++)B(i*w*.18,.054,z+.04,w*.113,.044,.004,light);
+  B(0,.089,z+.043,w,.009,.006,a.color);
+  if(modern){B(0,.119,z,w+.039,.02,.122,a.color);B(0,.133,z,w*.68,.011,.078,steel)}
+  else{
+   for(const s of [-1,1])B(0,.119,z+s*.023,w+.03,.012,.063,tile,0,0,"box",s*.53);
+   if(rail){B(0,.134,z,.054,.072,.054,wall);B(0,.173,z,.071,.016,.071,tile);B(0,.143,z+.029,.03,.03,.004,ivory);B(.003,.149,z+.032,.004,.014,.003,ink,.0,.42)}
   }
-  if(air&&TB.game.port?.id===a.id){
+  // Souběžná odstavná kolej, odbočná výhybka a hrana nástupiště.
+  if(rail){
+   B(-.112,-.011,0,.225,.02,.099,"#746356");
+   B(-.025,-.011,.127,.403,.02,.098,"#746356");
+   const sw=Math.atan2(.127,.158),span=Math.hypot(.127,.158);
+   B(.246,-.012,.0635,span+.006,.018,.089,"#746356",sw);
+   for(let j=1;j<5;j++)B(.167+.158*j/5,.001,.127*(1-j/5),.016,.005,.083,wood,sw);
+   for(let i=-5;i<=4;i++)for(const dz of [0,.127])if(dz||i<0)B(i*.04,.001,dz,.017,.007,.084,wood);
+   for(const d of [-.024,.024]){B(-.112,.007,d,.225,.008,.005,steel);B(-.025,.007,.127+d,.403,.008,.005,steel);B(.246,.007,.0635+d,span+.006,.008,.005,steel,sw)}
+   B(-.215,.018,.127,.015,.035,.071,red);B(.203,.041,.19,.007,.09,.007,ink);B(.203,.089,.19,.02,.022,.021,a.color);
+   B(-.038,0,.211,.375,.026,.076,"#c8af90");B(-.038,.014,.181,.365,.003,.006,brass);
+  }else if(!air&&!dock){
+   B(-.093,-.011,0,.188,.021,.123,"#434e5b");B(0,.003,.095,.265,.013,.064,ivory);
+   for(const x of [-.1,0,.1]){B(x,.032,.09,.008,.068,.008,teal);B(x,.065,.09,.093,.008,.059,a.color)}
+  }
+  // Čekající, kufry, orientační pylon v barvě dopravce.
+  for(let i=0;i<8;i++){
+   const x=(i-3.5)*(rail?.032:.019),v=(air?-.12:dock?-.147:-.089)-(i%2)*.018,y=dock?.024:.013;
+   B(x,y+.012,v,.011,.022,.01,[ink,red,teal,brass][i%4]);B(x,y+.027,v,.011,.011,.011,"#eab681",0,0,"ball");
+   if(!(i%3))B(x+.011,y+.005,v,.009,.012,.008,wood);
+  }
+  B(w*.58,.071,z,.005,.143,.005,steel);B(w*.58+.024,.128,z,.048,.03,.006,a.color);
+  B(0,-.004,z-.075,.27,.021,.08,"#787e79");
+  const start={x:a.x+Math.sin(ang)*(z-.07),z:a.z+Math.cos(ang)*(z-.07)};
+  const m=city.pop&&Plany.get(city);let end,len=1.5;
+  if(m)for(const r of m.roads){if(r.from>year||r.bridge)continue;const d=G.dist(start,r);if(d<len&&!World.wet(city,r.x,r.z)){len=d;end=r}}
+  if(end&&len>.012){const {part,finish}=kit(scene),mid=G.point(start,end,.5);part(mid.x,a.y-.011,mid.z,len+.025,.015,.045,modern?"#535f66":"#b89f78",yaw(start,end));finish()}
+  if(air&&a.owner===TB.game&&TB.game.port?.id===a.id){
    const ready=TB.game.port.ready;
    // Separate launch apron and lit service corridor behind the passenger terminal.
    B(.178,.019,-.365,.254,.041,.224,steel);
@@ -93,56 +131,42 @@ globalThis.Workshop=(()=>{
    pts.push({x,y,z,form:y&&World.wet(p,x,z)?'bridge':''});
   }return pts;
  }
- function layout(s,p){
-  const stops=s.stops.filter(a=>a.pid===p?.id),edges=s.edges.filter(e=>!e.remote&&e.pid===p?.id),runs=[];
-  for(const e of s.edges.filter(e=>e.remote)){
-   const a=G.stop(s,e.a),b=G.stop(s,e.b);
-   for(const [u,v] of [[a,b],[b,a]])if(u.pid===p?.id)edges.push({a:u.id,kind:e.kind,pid:u.pid,points:approach(u,v)});
-  }
-  for(const l of s.lines){const a=G.stop(s,l.a),b=G.stop(s,l.b),reverse=b.pid===p?.id&&l.external;
-   if(a.pid!==p?.id&&!reverse)continue;
-   const points=l.external?approach(reverse?b:a,reverse?a:b):l.points;
-   runs.push({l,points,reverse});if(l.external&&!l.edges.length&&['road','rail'].includes(a.kind))edges.push({a:reverse?b.id:a.id,pid:p.id,points,kind:a.kind});
-  }
-  const assets=s.assets.filter(a=>a.pid===p?.id);
-  const clear=(x,z,r)=>assets.some(a=>Realty.covers(a,x,z,r))||stops.some(a=>Math.hypot(a.x-x,a.z-z)<r+(a.kind==='air'?(a.id===s.port?.id?.55:.36):.2))||edges.some(e=>G.segment({x,z},e.points[0],e.points.at(-1))<r+.067);
-  return {stops,edges,runs,clear};
- }
  function scenery(scene,plan){
   const {part,finish}=kit(scene);for(const e of plan.edges)track(part,e);finish();
-  for(const a of plan.stops){const e=plan.edges.find(e=>e.a===a.id||e.b===a.id);
-   terminal(scene,a,a.dir!=null?(a.kind==='sea'?pi:pi/2)-a.dir*pi/4:a.kind==='sea'?pi/2:e?yaw(e.points[0],e.points.at(-1)):0)}
+  for(const a of plan.stops){const e=plan.edges.find(e=>e.owner===a.owner&&(e.a===a.id||e.b===a.id));
+   terminal(scene,a,a.dir!=null?(a.kind==='sea'?pi:pi/2)-a.dir*pi/4:a.kind==='sea'?pi/2:e?e.a===a.id?yaw(e.points[0],e.points[1]):yaw(e.points.at(-1),e.points.at(-2)):0)}
   const moves=plan.runs.map(r=>makeVehicle(scene,r,kit));return time=>{for(const move of moves)move(time)};
  }
  // Intercity paths are schematic great-circle arcs. Height scales with span.
  function atlas(scene,s,axes){
   const root=new T.Group(),moves=[];scene.add(root);
   const paths=new Map();
-  for(const e of s.edges.filter(e=>e.remote)){
+  for(const owner of Cesta.firmy(s))for(const route of owner.edges.filter(e=>e.remote)){const e={nodes:Teleso.osa(owner,route)};
    const pts=[];
    for(let i=1;i<e.nodes.length;i++){
     const a=e.nodes[i-1],b=e.nodes[i],n=Math.ceil(World.distance(a,b)/4);
     for(let j=0;j<n;j++)pts.push(axes({lat:a.lat+(b.lat-a.lat)*j/n,lon:a.lon+World.wrap(b.lon-a.lon)*j/n}).up.multiplyScalar(World.R+1));
    }
-   pts.push(axes(e.nodes.at(-1)).up.multiplyScalar(World.R+1));paths.set(e.id,pts);
+   pts.push(axes(e.nodes.at(-1)).up.multiplyScalar(World.R+1));paths.set(route,pts);
   }
-  for(const l of s.lines.filter(l=>l.external)){
-   if(l.edges.some(id=>paths.has(id))){
+  for(const owner of Cesta.firmy(s))for(const l of owner.lines.filter(l=>l.external)){
+   if(l.edges.length){
     let cursor=l.a;const pts=[];
-    for(const id of l.edges){const e=s.edges.find(e=>e.id===id),forward=e.a===cursor,path=paths.get(id);
+    for(const {e,forward} of Teleso.useky(owner,l)){const path=paths.get(e);
      if(path)pts.push(...(forward?path:[...path].reverse()));cursor=forward?e.b:e.a}
-    const marker=new T.Mesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({color:light,depthTest:false}));root.add(marker);marker.renderOrder=6;
+    const marker=new T.Mesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({color:Cesta.barva(owner),depthTest:false}));root.add(marker);marker.renderOrder=6;
     moves.push(d=>{marker.position.copy(pts[Math.round(l.t*(pts.length-1))]);marker.visible=marker.position.dot(TB.camera.position)>World.R**2;marker.scale.setScalar(Math.max(.9,d*.0037))});continue;
    }
-   const a=axes(G.place(G.stop(s,l.a).pid)).up,b=axes(G.place(G.stop(s,l.b).pid)).up;
-   const normal=new V().crossVectors(a,b).normalize(),angle=a.angleTo(b);
-   const at=(t,out=new V())=>out.copy(a).applyAxisAngle(normal,t*angle).multiplyScalar(World.R+2+Math.sin(pi*t)*l.km*.089);
-   const path=new T.BufferGeometry().setFromPoints(Array.from({length:101},(_,i)=>at(i/100)));
-   root.add(new T.Line(path,new T.LineBasicMaterial({color:'#86ffcf'})));
+   const points=(l.via||[l.a,l.b]).map(id=>axes(G.place(G.stop(owner,id).pid)).up),marks=l.marks||[0,1];
+   const legs=points.slice(1).map((b,i)=>{const a=points[i],normal=new V().crossVectors(a,b).normalize(),angle=a.angleTo(b);
+    const at=(t,out=new V())=>out.copy(a).applyAxisAngle(normal,t*angle).multiplyScalar(World.R+2+Math.sin(pi*t)*l.km*(marks[i+1]-marks[i])*.089);
+    const path=new T.BufferGeometry().setFromPoints(Array.from({length:101},(_,j)=>at(j/100)));
+    root.add(new T.Line(path,new T.LineBasicMaterial({color:'#86ffcf'})));return at;
+   });
    const marker=new T.Mesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({color:light}));root.add(marker);
-   moves.push(d=>{at(l.t,marker.position);marker.scale.setScalar(Math.max(.9,d*.0037))});
+   moves.push(d=>{const i=Math.min(legs.length-1,marks.findLastIndex(v=>v<=l.t));legs[i]((l.t-marks[i])/(marks[i+1]-marks[i]),marker.position);marker.scale.setScalar(Math.max(.9,d*.0037))});
   }
   return {draw:d=>{for(const move of moves)move(d)},dispose(){scene.remove(root);root.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})}};
  }
- return {layout,scenery,atlas,kit};
+ return {layout:Teleso.layout,approach,scenery,atlas,kit};
 })();

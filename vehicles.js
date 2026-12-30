@@ -1,6 +1,6 @@
 'use strict';
 // Hand-built vintage miniatures in metres; local track and terrain use kilometres.
-globalThis.makeVehicle=function(scene,{l,points,reverse},kit){
+globalThis.makeVehicle=function(scene,{l,points,reverse,progress},kit){
  const T=THREE,pi=Math.PI,G=Transport,kind=Economy.family[l.vehicle],ink='#172634',coal='#232426',gold='#ecb045',rim='#b68245',white='#ffefc9',red='#c63524',glass='#244757',blue='#116271',glow='#fff9b1';
  const train=kind==='train',tram=kind==='tram',plane=kind==='plane',ship=kind==='ship',truck=kind==='truck',rail=train||tram;
  const units=[],moving=[],large=l.size==='L',small=l.size==='S';
@@ -118,9 +118,14 @@ globalThis.makeVehicle=function(scene,{l,points,reverse},kit){
   for(let i=0;i<5;i++){const puff=smoke.clone();root.add(puff);moving.push(t=>{const f=(i/5+t*.23)%1;puff.position.set(f*.084,.05+f*.23,0);puff.scale.setScalar(.012+.048*f)})}
  }
  return time=>{
-  const t=rescue?.5:(reverse?1-l.t:l.t)*(l.external?3:1),dir=(reverse?-1:1)*l.dir;
+  const t=rescue?.5:progress?progress():(reverse?1-l.t:l.t)*(l.external?3:1),dir=(reverse?-1:1)*l.dir;
   if(rescue)pose(rescue,size*t,dir);
-  for(const {offset,root} of units){if(t>1)root.visible=false;else pose(root,size*t-offset*dir,dir)}
+  const tail=units.at(-1).offset,spacing=Math.min(1,(size+.26)/(tail||1));
+  for(const {offset,root} of units){
+   const front=dir===1?tail*spacing-.14:.14,back=dir===1?size-.14:size-tail*spacing+.14;
+   const d=train?Math.max(front,Math.min(back,size*t))-offset*spacing*dir:size*t-offset*dir;
+   if(t>1||t<0)root.visible=false;else pose(root,d,dir);
+  }
   for(const update of moving)update(time);const engine=units[0].root;
   if(rescue){engine.rotation.x=.38;engine.rotation.y+=.21}else if(ship)engine.rotation.x=Math.sin(time*2)*.048;
  };

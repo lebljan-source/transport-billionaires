@@ -16,7 +16,11 @@ Object.assign(Market,(()=>{
  const ends=(s,l)=>[Transport.stop(s,l.a),Transport.stop(s,l.b)];
  function match(s,l,t,k){if(l.cargo!==k.cargo)return 0;
   const [a,b]=ends(s,l),[c,d]=ends(t,k),o=Demand.overlap;
-  return Math.max(o(s,a,c)*o(s,b,d),o(s,a,d)*o(s,b,c));
+  if(!k.via&&!l.via)return Math.max(o(s,a,c)*o(s,b,d),o(s,a,d)*o(s,b,c));
+  const left=l.via?l.via.map(id=>Transport.stop(s,id)):[a,b],right=k.via?k.via.map(id=>Transport.stop(t,id)):[c,d];
+  let best=0;for(const x of left)for(const y of right){const n=o(s,x,y);if(!n)continue;
+   for(const u of left)if(x!==u)for(const v of right)if(y!==v)best=Math.max(best,n*o(s,u,v))}
+  return best;
  }
  function score(s,l){const v=Demand.service(s,l),age=Economy.age(s,l)*M.rules(s).wear/Sizes.current(l).life;
   return (l.comfort??1)*(1-.05*Math.min(3,age))*v.freq**.8/((1+v.hours/(v.air?22:v.far?5:.28))*(l.tariff??1)**2.1);
@@ -47,6 +51,16 @@ Object.assign(Market,(()=>{
   const G=Transport,k=Economy.fleet[v][1],start=b.next;
   // Rozpočet před stavbou: nepořizovat poloviční trasu bez peněz na vůz.
   const x=structuredClone(b);owners.set(x,owners.get(b));
+  // Kopie výdělečné linky nesmí stát na původním nástupišti.
+  const uhel=p===q?Math.atan2(c.z-a.z,c.x-a.x):Math.atan2(p.lat-q.lat,World.wrap(q.lon-p.lon)*Math.cos(p.lat*World.rad));
+  function vedle(city,pt){const obs=others(b).flatMap(t=>t.stops.filter(z=>z.pid===city.id));
+   if(!obs.some(z=>G.dist(z,pt)<.21))return pt;
+   for(const d of [.24,-.24,.44,-.44,.68,-.68])for(const w of [uhel,uhel+.62,uhel-.62]){
+    const v={x:pt.x-Math.sin(w)*d,z:pt.z+Math.cos(w)*d};
+    const r=G.plan(b,city,k,v);if(r.stops?.length&&!obs.some(z=>G.dist(z,r.stops[0])<.21))return v;
+   }
+  }
+  a=vedle(p,a);c=vedle(q,c);if(!a||!c)return;
   function buy(t){let u,w;
    if(p===q&&['road','rail'].includes(k)){const r=G.build(t,p,k,a,c);if(!r.edge)return;u=r.edge.a;w=r.edge.b}
    else{const r=G.build(t,p,k,a);if(!r.stops?.length)return;u=r.stops[0].id;
@@ -62,6 +76,7 @@ Object.assign(Market,(()=>{
  }
  function decide(s,b,first){const G=Transport,E=Economy,i=b.market.bot,name=names[i][0],home=World.get(names[i][3]),r=M.rules(s);
   const tell=t=>M.report(s,name+' • '+t);
+  if(!first&&Odprodej.decide(s,b,tell))return;
   if(b.cash<0){if(!E.loan(b,50000)&&b.lines.length)G.remove(b,b.lines.at(-1));return}
   for(const l of [...b.lines]){
    if(E.age(b,l)>=Sizes.current(l).life){if(l.income<l.spent||!E.renew(b,l))G.remove(b,l)}
@@ -110,5 +125,5 @@ Object.assign(Market,(()=>{
    if(i<2)s.rivals[i]={cash:Math.max(0,b.cash),hubs:[...new Set(b.stops.map(x=>x.pid).filter(id=>Transport.place(id).pop))].slice(0,16)};
   }
  }
- return {names,bind,others,ends,match,share,slots,city,demand,occupied,quote,found,advance,turn};
+ return {names,bind,others,buildRoute:route,ends,match,share,slots,city,demand,occupied,quote,found,advance,turn};
 })());

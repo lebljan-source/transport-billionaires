@@ -25,7 +25,7 @@ globalThis.Safety=(()=>{
   }return false;
  }
  function peers(s,l){return s.lines.filter(x=>x!==l&&(l.edges.some(id=>x.edges.includes(id))||[l.a,l.b].some(id=>id===x.a||id===x.b)))}
- const blocked=(s,l)=>!!(l.damage||s.safety?.cases.length&&(Transport.stop(s,l.a)?.damage||Transport.stop(s,l.b)?.damage||s.edges.some(e=>e.damage&&l.edges.includes(e.id))));
+ const blocked=(s,l)=>!!(l.damage||s.safety?.cases.length&&(l.via?.some(id=>Transport.stop(s,id)?.damage)||Transport.stop(s,l.a)?.damage||Transport.stop(s,l.b)?.damage||s.edges.some(e=>e.damage&&l.edges.includes(e.id))));
  function risk(s,l){const a=s.safety;if(!a.accidents||blocked(s,l))return 0;
   const v=Sizes.current(l),age=Economy.age(s,l)/v.life,year=Economy.year(s),id=pid(s,l),weather=a.effects[id]?.until>s.month;
   const era=year<1930?1.65:year<1960?1.25:year<1990?.8:year<2020?.5:.32;
@@ -51,7 +51,7 @@ globalThis.Safety=(()=>{
  function crash(s,l,k=type(s,l)){
   const a=s.safety;if(!a.accidents||!s.lines.includes(l)||blocked(s,l))return false;
   const id=pid(s,l),e=s.edges.find(x=>l.edges.includes(x.id)),price=Sizes.current(l).price,loss=s.market.difficulty!==0;
-  l.wreck=loss;l.load=0;l.fear=s.month+1+Math.ceil(12*severity(s));a.reputation=Math.max(0,a.reputation-Math.ceil(35*severity(s)));
+  l.wreck=loss;l.load=0;if(l.manifest)l.manifest=[];l.fear=s.month+1+Math.ceil(12*severity(s));a.reputation=Math.max(0,a.reputation-Math.ceil(35*severity(s)));
   const list=[l];if(e)list.push(e);else list.push(Transport.stop(s,l.a));
   return claim(s,id,k,list,loss?price:Math.ceil(.09*price),Math.ceil((1000+.18*price)*severity(s)),loss);
  }

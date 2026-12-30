@@ -129,14 +129,14 @@ async function start(){
   u.sunDir.value.copy(up).multiplyScalar(Math.sin(angle)).addScaledVector(east,-Math.cos(angle)*.92).addScaledVector(south,-Math.cos(angle)*.39).normalize();u.dist.value=view.d;u.time.value=t*.001;u.winter.value=season===3?1:0;
   ops.step(dt);company.update();api.audio.update();
   // Staré město zůstane vykreslené, než je hotová celá následující scéna.
-  const currentYear=Economy.year(api.game),nextRevision=Transport.revision(api.game);
+  const currentYear=Economy.year(api.game),nextRevision=Cesta.rev(api.game);
   if(renew&&(renew.old!==local||renew.year!==currentYear||renew.rev!==nextRevision||renew.q!==graphics.current||renew.season!==season))renew=null;
   if(!flight&&view.d<50&&local?.place?.pop&&local.scene.userData.urbanYear!==currentYear&&revision===nextRevision){
    renew??={old:local,rev:revision,year:currentYear,q:graphics.current,season,steps:prepareLocal(local.place,view,season,planet,graphics.current)};
    const deadline=performance.now()+3;
    do{const step=renew.steps.next();if(step.done){departed?.dispose();departed=local;local=step.value;renew=null;break}}while(performance.now()<deadline);
   }
-  if(revision!==Transport.revision(api.game)){revision=Transport.revision(api.game);arcs?.dispose();arcs=Workshop.atlas(scene,api.game,axes);local?.dispose();local=null}
+  if(revision!==Cesta.rev(api.game)){revision=Cesta.rev(api.game);arcs?.dispose();arcs=Workshop.atlas(scene,api.game,axes);local?.dispose();local=null}
   arcs.draw(view.d);prepareDestination();
   if(window.makeLocal&&view.d<50){const p=selected&&distance(view,selected)<14?selected:nearby();
    if(Plany.load(p)&&(!local||p&&p!==local.place||distance(view,local.origin)>6&&!p||local.season!==season||local.quality!==graphics.current)){local?.dispose();local=arrive(p)}

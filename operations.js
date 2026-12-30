@@ -28,7 +28,7 @@ globalThis.makeOperations=function(api,canvas){
   if(group===5)return hint(k==='exchange'?'Ústředna má vlastní napájení. Propoj ji vedením.':'Potřebuje elektrárnu i rozvody do 1,8 km. Na vlastní půdě ušetříš.');
   if(group)return hint(planner.far()?"Přibliž město a vyber pozemek.":(k==="quarter"?"Vyber dva rohy nebo zapni Kreslit. 300–900 m. Ulice a rodinné domy za ":"Klepni na souš. ")+money(prop().price)+(k==="quarter"?" za parcelu":"")+" + pozemek");
   for(const b of $('tools').children)b.classList.toggle('active',b.id===k);
-  hint(planner.far()&&tool!=='erase'?'Vyber první město na mapě nebo lupou.':drag()?'Klepni na začátek a konec. Pro tah zapni Kreslit.':tool==='erase'?'Klikni na úsek nebo volnou stanici. Peníze se nevrací.':(tool==='sea'?'Klikni do řeky nebo na pobřeží v docích.':'Klikni na volnou plochu.')+' Cena '+money(G.stopTypes[kind()][1]));
+  hint(planner.far()&&tool!=='erase'?'Vyber dvě místa na mapě nebo lupou. Firmy mají vlastní tratě i stanice. Průjezdy: Holding → Konkurence.':drag()?'Klepni na začátek a konec. Pro tah zapni Kreslit.':tool==='erase'?'Klikni na úsek nebo volnou stanici. Peníze se nevrací.':(tool==='sea'?'Klikni do řeky nebo na pobřeží v docích.':'Klikni na volnou plochu.')+' Cena '+money(G.stopTypes[kind()][1]));
  }
  for(const [id,title] of Object.entries(tools)){const b=document.createElement('button');b.id=id;b.textContent=title;b.onclick=()=>choose(id);$('tools').append(b)}
  for(const t of Object.values(R.types)){const b=document.createElement("button");b.id="lot-"+t.key;b.onclick=()=>choose(t.key);buttons[t.key]=b;$("tools").append(b)}
@@ -146,16 +146,18 @@ globalThis.makeOperations=function(api,canvas){
  const catalog=makeCatalog(s,{from,to,vehicle,cargo,policy,roster,money,km,fill,name,destinations});
  function quote(){catalog.quote()}
  $('from').onchange=destinations;$('to').onchange=vehicles;$('vehicle').onchange=goods;
- function roster(){const box=$('roster');box.replaceChildren();for(const l of [...s.lines].reverse()){
+ const manage24=makeLinky24(s,()=>{fill('from',s.stops.map(a=>[a.id,name(a)]),preferred[0]);catalog.reset();roster()},l=>catalog.change(l));
+ function roster(){const box=$('roster');box.replaceChildren();manage24.nav(box);for(const l of [...s.lines].reverse()){
   const a=G.stop(s,l.a),b=G.stop(s,l.b),row=document.createElement('article');box.append(row);
   const title=document.createElement('b'),info=document.createElement('div'),buttons=document.createElement('div');buttons.className='row';
   title.textContent=`${l.brand?l.brand+' · ':''}${G.fleet[l.vehicle][0]} · ${Sizes.current(l).label} · ${l.id} · ${name(a)} → ${name(b)}`;info.id='stat'+l.id;row.append(title,info,buttons);const warning=document.createElement("small");warning.textContent=Safety.blocked(s,l)?"Uzavřeno · Firma → Bezpečnost":riskLabel(s,l);row.insertBefore(warning,buttons);
-  for(const [t,fn] of [['Ukázat',()=>{dialog.close();api.fly(G.place(a.pid))}],['Zrušit a prodat za '+money(Economy.prodej(s,l)),()=>{G.remove(s,l);roster();catalog.reset()}]]){const el=document.createElement('button');el.textContent=t;el.onclick=fn;if(t.startsWith('Z'))el.className='cancel';buttons.append(el)}
+  for(const [t,fn] of [['Ukázat',()=>{dialog.close();api.fly(G.place(a.pid))}],['Zrušit a prodat za '+money(Economy.prodej(s,l)),()=>{Depo.sell(s,l);roster();catalog.reset()}]]){const el=document.createElement('button');el.textContent=t;el.onclick=fn;if(t.startsWith('Z'))el.className='cancel';buttons.append(el)}
   const renew=document.createElement('button');renew.id='renew'+l.id;renew.textContent='Obnovit · '+money(Sizes.current(l).price);renew.disabled=!Economy.age(s,l)||!Holding.allowed(s,"transit",Sizes.current(l).price);renew.onclick=()=>{Economy.renew(s,l);roster();quote()};buttons.append(renew);
+  manage24.actions(l,row,buttons);
   const swap=document.createElement('button');swap.id='swap'+l.id;swap.textContent='Vyměnit';swap.onclick=()=>catalog.change(l);buttons.append(swap);
  }
  const details=document.createElement("details");details.className="area17";const title=document.createElement("summary");title.textContent="Spád a nástupy na aktivních linkách od zavedení měření";details.append(title);
- for(const a of s.stops){const x=Demand.area(s,a),ls=s.lines.filter(l=>l.a===a.id||l.b===a.id),n=ls.reduce((sum,l)=>sum+(l[l.a===a.id?"boardA":"boardB"]||0),0);
+ for(const a of s.stops){const x=Demand.area(s,a),ls=s.lines.filter(l=>Linky.ids(l).includes(a.id)),n=ls.reduce((sum,l)=>sum+((l.via?l.entries[a.id]:l[l.a===a.id?"boardA":"boardB"])||0),0);
   const row=document.createElement("div"),why=ls.filter(l=>l.cargo===G.people).map(l=>Demand.pair(s,l).reason);
   row.textContent=`${name(a)} · ${km(x.r)} · ${num17(x.home)} lidí · ${num17(x.job)} pracovních míst\nNastoupilo ${num17(n)} · ${why.join(", ")||"bez osobní linky"} · údržba ${money(Demand.fixed(s,a))}/měs.`;details.append(row)}
  box.append(details);stats()}
@@ -181,7 +183,7 @@ globalThis.makeOperations=function(api,canvas){
   }}
   const far=planner.far(),fast=Economy.year(s)>=1964,layout=far+':'+fast;
   if(active()&&layout!==toolbar){toolbar=layout;if(far&&mode==='draw')setMode('build');$('drawMode').hidden=far||!pathTool();$("builder").classList.toggle("atlasOnly",far);lastOffer='';if(far&&prop()&&visible('tel')&&group===5)choose('phone');else if(far&&prop()&&!branch())choose('road');
-   for(const id of ['busStop','station','sea','air'])$(id).hidden=far;
+   for(const id of ['busStop','station'])$(id).hidden=far;
    $('fast').hidden=!far||!fast;if(!prop()&&!wire()&&$(tool).hidden)choose('road');
   }
   const p=api.local?.place,key=active()&&visible('transit')&&p&&api.view.d<11?p.id+'-'+G.revision(s):'';

@@ -23,6 +23,12 @@ globalThis.makeMarketUI=function(api,{deals,add,button,h,p,row,desk,open,save,mo
   p('Pořadí podle čistého majetku • podíl na tržbách za posledních 12 měsíců');
   for(const [j,b] of group.entries())add('div',`${j+1}. ${b.holding.name} · ${money(E.value(b))} · ${total?pct(revenue(b)/total):'—'}`,desk);
   deals.list();
+  if(m.firms.length){h("Průjezd vlaků • 3 Kč/vlakokm");p("Bez smlouvy jezdí každý po svém. Pro vlak se stejnou relací můžeš dohodnout odklon na sousední trať. Platí se po každé jízdě.");
+   for(const bot of m.firms)for(const [b,t] of [[s,bot],[bot,s]])for(const l of b.lines)for(const e of t.edges)if(Cesta.shoda(b,l,t,e)){
+    const on=Cesta.host(b,l)?.e===e;
+    button(`${on?"Zrušit":b===s?"Koupit":"Povolit"} • ${bot.holding.name} • ${b===s?"můj":"cizí"} vlak ${l.id} / trať ${e.id} · ${money(Math.ceil(e.km*3))}`,`prujezd${b===s?1:0}-${bot.market.bot}-${l.id}-${e.id}`,()=>{Cesta.najem(b,l,t,e);save();open(6)},row(),on).disabled=done;
+   }
+  }
   if(m.news.length){h('Zprávy');for(const n of m.news.slice(0,4))p(date(n.month)+' · '+n.text)}
   function price(label,obj,key,id){const bar=row();add('b',label,bar);for(const x of [.8,1,1.25])button(pct(x),id+Math.round(x*100),()=>{obj[key]=x;if(obj.group)for(const l of s.lines)if(l.group===obj.group)l[key]=x;save();open(6)},bar,(obj[key]??1)===x).disabled=done}
   h('Ceny a podíly');price('Nájmy, zboží a služby',m,'price','price19-');

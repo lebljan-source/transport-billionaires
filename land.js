@@ -55,7 +55,8 @@ globalThis.Land=(()=>{
   for(const e of r.edges||(r.edge?[r.edge]:[]))if(!e.remote)e.points.slice(1).forEach((q,i)=>sample(e.pid,Transport.point(q,e.points[i],.5),Transport.dist(q,e.points[i])*(e.kind==='rail'?12000:8000)));
   if(blocked)return {error:'Překáží cizí vlastnictví, pacht nebo farma.'};
   const market=Math.round(gross-free),land=Math.round(market*1.2),saving=Math.round(Math.round(gross)*1.2)-land;
-  return {...r,market,land,saving,cost:r.cost+land,revision:Transport.revision(s),month:s.month};
+  const crossing=(r.edges||(r.edge?[r.edge]:[])).reduce((n,e)=>n+Cesta.krizeni(s,e),0);
+  return {...r,market,land,saving,crossing,cost:r.cost+land+crossing,revision:Transport.revision(s),month:s.month};
  }
  return {lot,area,overlap,occupied,soil,rate,value,tax,net,close,manage,quote};
 })();

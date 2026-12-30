@@ -53,6 +53,7 @@ globalThis.Economy=(()=>{
  function value(s){return s.cash-s.debt+Object.values(Holding.assets(s)).reduce((a,b)=>a+b,0)}
  function transportValue(s){
   let stops=0,edges=0,fees=0,cars=0;
+  for(const l of s.depot||[])cars+=prodej(s,l);
   for(const x of s.stops)stops+=Transport.stopTypes[x.kind][1]*stavba(s,x);
   for(const e of s.edges)edges+=e.cost*stavba(s,e);
   for(const l of s.lines){fees+=l.fee*stavba(s,l);cars+=prodej(s,l)}
@@ -73,8 +74,10 @@ globalThis.Economy=(()=>{
  }
  const share=(s,id)=>Market.city(s,id);
  function close(s){const old=era(s);Market.advance(s);Safety.close(s);const network=Telecom.close(s);if(s.assets.length)Realty.close(s);
-  for(const a of s.stops)book(s,"run",Demand.fixed(s,a));
+  for(const a of s.stops)book(s,"run",a.idle?Odprodej.upkeep(a):Demand.fixed(s,a));
+  for(const e of s.edges)if(e.idle)book(s,'run',Odprodej.upkeep(e));
   for(const l of s.lines){const cost=l.wreck?0:Math.ceil(running(s,l)*(s.safety.maintenance===0?.9:1));l.spent+=cost;book(s,'run',cost)}
+  Depo.close(s);
   book(s,'interest',Math.ceil(s.debt*Market.interest(s)));Market.settle(s);Holding.close(s,network);s.past.unshift(s.book);s.past.length=Math.min(12,s.past.length);s.book=empty();
   for(const [id,n] of Object.entries(s.service)){const p=Transport.place(id),d=district(s,p);
    s.growth[id]=Math.min(p.pop*2,(s.growth[id]||0)+Math.ceil(Math.min(n*2,base(s,p)*.001)));if(d!==district(s,p))s.version++}
