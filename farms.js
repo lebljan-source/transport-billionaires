@@ -24,7 +24,7 @@ globalThis.Farms=(()=>{
  function harvest(s,a){const p=Transport.place(a.pid),m=(s.month+(p.lat<0?6:0))%12,y=Economy.year(s);
   const herd=['milk','beef','hens'].includes(a.farm),rich=(Land.soil(p,a)==='louka')===herd;
   const season=herd?(m<3||m>9?.72:1):y>=2050?1:[6,7,8,9].includes(m)?3:0;
-  return Math.round(Realty.units(a)*season*(1+.25*Telecom.signal(s,a.pid))*(rich?10:7)*tech(y)[1]);
+  return Math.round((Safety.impact(s,a.pid)<1?(Safety.effect(s,a.pid).crop?.18:.52):1)*Realty.units(a)*season*(1+.25*Telecom.signal(s,a.pid))*(rich?10:7)*tech(y)[1]);
  }
  function produce(a,c,n,time){if(!n)return;
   const batch=a.batch??={n:0,at:time};if(fresh[c]&&time-batch.at>fresh[c])batch.n=0;

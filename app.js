@@ -147,7 +147,7 @@ async function start(){
   if(!local||view.d>10){planet.lod(view.d,graphics.current);renderer.clear();renderer.render(scene,camera)}
   if(local){local.draw(renderer,view,tilt,t*.001)}
   if(departed&&(!pending&&(!local||view.d<9)||!flight)){departed.dispose();departed=null}
-  if(!local||labelKey){labels();if(local&&view.d<19)labelKey=false}ui();ops.labels();if($('load').style.display!=='none')$('load').style.display='none';requestAnimationFrame(draw);
+  if(!local||labelKey){labels();if(local&&view.d<19)labelKey=false}company.afterDraw();ui();ops.labels();if($('load').style.display!=='none')$('load').style.display='none';requestAnimationFrame(draw);
  }
  requestAnimationFrame(draw);
 }

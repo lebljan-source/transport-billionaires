@@ -108,10 +108,20 @@ globalThis.makeVehicle=function(scene,{l,points,reverse},kit){
   root.position.set(a.x+(b.x-a.x)*q,a.y+(b.y-a.y)*q+(rail?.011:0),a.z+(b.z-a.z)*q);root.rotation.set(0,Math.atan2(dir*(a.z-b.z),dir*(b.x-a.x)),dir*Math.atan2(b.y-a.y,span),'YXZ');
   root.visible=!(a.form==='tunnel'&&b.form==='tunnel');
  }
+ // Zásah je součástí 3D scény jen po dobu uzavírky. Žádné postavy ani oběti.
+ let rescue;
+ if(l.damage){const {part:B,finish,root}=kit(scene);rescue=root;root.name='Zásah';
+  for(const z of [-.082,.082]){B(0,.026,z,.107,.041,.045,red);B(.031,.043,z,.041,.024,.041,glass);B(.025,.058,z,.013,.008,.035,glow);
+   for(const x of [-.034,.034])for(const side of [-.023,.023])B(x,.012,z+side,.022,.023,.009,ink,0,0,'ball');
+   B(-.023,.043,z,.052,.009,.048,white)}finish();
+  const smoke=new T.Mesh(new T.SphereGeometry(1,8,6),new T.MeshBasicMaterial({color:0x5c6366,transparent:true,opacity:.43,depthWrite:false}));
+  for(let i=0;i<5;i++){const puff=smoke.clone();root.add(puff);moving.push(t=>{const f=(i/5+t*.23)%1;puff.position.set(f*.084,.05+f*.23,0);puff.scale.setScalar(.012+.048*f)})}
+ }
  return time=>{
-  const t=(reverse?1-l.t:l.t)*(l.external?3:1),dir=(reverse?-1:1)*l.dir;
+  const t=rescue?.5:(reverse?1-l.t:l.t)*(l.external?3:1),dir=(reverse?-1:1)*l.dir;
+  if(rescue)pose(rescue,size*t,dir);
   for(const {offset,root} of units){if(t>1)root.visible=false;else pose(root,size*t-offset*dir,dir)}
   for(const update of moving)update(time);const engine=units[0].root;
-  if(ship)engine.rotation.x=Math.sin(time*2)*.048;
+  if(rescue){engine.rotation.x=.38;engine.rotation.y+=.21}else if(ship)engine.rotation.x=Math.sin(time*2)*.048;
  };
 };

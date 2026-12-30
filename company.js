@@ -16,11 +16,16 @@ globalThis.makeCompany=function(api,ops){
  const row=()=>add('div','',desk,'row'),p=t=>add('p',t),h=t=>add('h3',t);
  function pair(label,n){const r=row();add('span',label,r);add('b',typeof n==='number'?money(n):n,r)}
  function action(t,id,fn,parent,disabled=false){const b=button(t,id,()=>{fn();save();open(tab)},parent);b.disabled=disabled;return b}
- const ui=makeMarketUI(api,{add,button,h,p,row,desk,open,save,money,date,office});
+ const safety=makeSafetyPanel(api,{row,h,p,money,action,button,office,save});
+ const deals=makeDealsUI(api,{add,button,h,p,row,desk,open,save,money,date,office});
+ const press=makePress(api,{open,office,save,deals});
+ const ui=makeMarketUI(api,{deals,add,button,h,p,row,desk,open,save,money,date,office});
  function finance(){
   pair("Výsledek • "+ui.title(),Ceny.kc(s.record));
+  if(s.market.sale){const a=s.market.sale;h(a.hostile?'Nepřátelské převzetí':'Prodej holdingu');p(Market.names[a.id][0]+' • cena '+money(a.cost));return}
   if(s.market.lost){h("Úpadek firmy");p("Šest uzávěrek bez hotovosti. Výsledek najdeš také v exportu.");return}
-  if(s.market.distress)p(s.market.news[0].text);
+  if(s.market.distress||s.market.warning!=null)p(s.market.news[0].text);
+  if(s.market.incoming)button('Nabídka na tvůj holding','incoming21',()=>open(6));
   if(s.month>=E.END){h('Prosinec 2150 · konec hry');p('Svět si můžeš dál prohlížet. V Profilech si výsledek ulož přes Export. Novou firmu můžeš založit i v jiném profilu.');button('Přejít do profilů','finishGame',()=>open(3))}
   const y=E.year(s);
   const price=add('div','',desk,'cenik');
@@ -60,7 +65,8 @@ globalThis.makeCompany=function(api,ops){
  function timeline(){const y=E.year(s),r=s.port;
   pair(E.eras[E.era(s)][1],s.month===E.END?'Konec roku 2150':date(s.month));
   p('Posun propočítá jízdy i účty. Rok sám o sobě vozidla nevymění. Ve starých vozech jezdíš pomaleji a dráž.');
-  const jump=row();for(const n of [1,5,20])action('+'+n+(n===1?' rok':' let'),'skip'+n,()=>G.step(s,n*12*E.MONTH),jump,s.month>=E.END);
+  if(s.safety.cases.length)p("Přeskok čeká na opravu ve Firmě → Bezpečnost.");
+  const jump=row();for(const n of [1,5,20])action('+'+n+(n===1?' rok':' let'),'skip'+n,()=>{for(let m=0;m<n*12&&!s.market.lost&&!s.safety.cases.length;m++){G.step(s,(s.month+1)*E.MONTH-s.time);if(s.market.distress||s.market.incoming||s.market.warning!=null)break}},jump,s.month>=E.END);
   h('Kosmodrom · od roku 2120');
   if(!r){p('Vyber městské letiště. Základna stojí '+money(E.launchCost)+'. Pak bude potřebovat ocel, palivo a lidi ze dvou světadílů.');
    if(y>=2120)for(const a of s.stops.filter(a=>a.kind==='air'&&G.place(a.pid).pop))button('Navrhnout · '+G.place(a.pid).name+' '+a.id,'space'+a.id,()=>{office.close();ops.space(a)},desk);
@@ -74,6 +80,7 @@ globalThis.makeCompany=function(api,ops){
  function profiles(){const group=row();P.names.forEach((name,i)=>button(name,'slot'+i,()=>select(i),group,i===profile));
   p(failed?'Automatické ukládání selhalo. Použij Export.':'Ukládám každých 5 sekund, při stavbě a odchodu. Každý profil má svou vlastní firmu.');
   pair('Aktivní hra',ui.title()+' · '+P.names[profile]+' · '+E.year(s));pair('Hotovost',s.cash);
+  deals.career(profile,store);
   const io=row();button('Export hry','exportGame',()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([P.encode(s)],{type:'application/json'}));a.href=url;a.download=`TB-${P.names[profile]}-${E.year(s)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)},io);
   const file=add('input','');file.type='file';file.accept='.json';file.id='importFile';file.hidden=true;
   button('Import hry','importGame',()=>file.click(),io);
@@ -130,7 +137,7 @@ globalThis.makeCompany=function(api,ops){
  }
   const selected=()=>$('branch').value;
  function switchTo(k){$('branch').value=k;$('branch').onchange();open(0)}
- function dashboard(){const H=Holding,v=H.assets(s),sum=Object.values(v).reduce((a,b)=>a+b,0),k=selected(),f=s.holding.fund;
+ function dashboard(){add('b',P.names[profile]+' · '+deals.title(s),desk,'won');button('Postup a odznaky','career21',()=>open(3));const H=Holding,v=H.assets(s),sum=Object.values(v).reduce((a,b)=>a+b,0),k=selected(),f=s.holding.fund;
   if(k){const [name,y,n,help,col]=H.branches[k];h(name+' · '+(f[k]==null?'od '+y:'v provozu'));p(help);
    button('← Celý holding','all16',()=>switchTo(''));
    if(f[k]==null)action('Založit · vklad '+money(n),'found16',()=>H.transfer(s,k,n),row(),E.year(s)<y||H.free(s)<n||s.month>=E.END);
@@ -148,6 +155,8 @@ globalThis.makeCompany=function(api,ops){
    if(k==='agro')p('Půdu kup v Realitách. Tady otevři kartu Farmy a vyber plodinu nebo stádo.');
    if(k==='tel')network();return
   }
+  if(s.safety.cases.length)button("Mimořádnosti · opravy: "+s.safety.cases.length,"alerts20",()=>open(7));
+  p("Noviny: klepni na titulek na mapě nebo otevři archiv nahoře. V Bezpečnosti zvol údržbu, pojištění a opravy. Pro dětský profil tam můžeš vypnout nehody.");
   const r=row(),input=add('input','',r);input.id='brand16';input.maxLength=42;input.value=s.holding.name;input.setAttribute('aria-label','Jméno holdingu');
   action('Přejmenovat','rename16',()=>{s.holding.name=input.value.trim()||s.holding.name},r);
   h('Majetek dcer · '+money(sum));const bar=add('div','',desk,'share16'),cards=add('div','',desk,'business16');
@@ -163,9 +172,11 @@ globalThis.makeCompany=function(api,ops){
   for(const [id,c] of Object.entries(net.cities))pair(G.place(id).name+' · '+Math.round(100*c.cover)+' %',c.subs.toLocaleString('cs-CZ')+' lidí');
   p('Stavět → Sítě → Telefon. Na mapě vyber dvě města, v detailu spoj dva body. Ústředny se doplní. Tlačítko Signál ukáže pokrytí. Stožáry, vysílače i datová centra potřebují elektrárnu a rozvody do 1,8 km.');
   p('Předplatné závisí na kapacitě, dosahu a stáří techniky. Obnova stojí 52 % původní ceny a uzavře historii.');
-  h('Starty · vlastní kosmodrom od 2120');p('Nejdřív v Holdingu na kartě Éry postav a zásob kosmodrom. Spojová družice a internet posílí dosah, GPS zrychlí odbavení vlaků.');
-  for(const [k,[name,y,cost]] of Object.entries(T.orbit)){
-   const b=button(name+' · '+y+' · '+money(cost),'launch-'+k,()=>{const r=T.launch(s,k);if(!r.error){office.close();ops.satellite(r)}},row());b.disabled=!!T.launch(s,k).error;
+  const city=[api.local?.place,G.place(s.port?.pid),G.place(s.stops[0]?.pid),World.get('Praha')].find(x=>x?.pop&&E.population(s,x));
+  h('Starty · '+city.name+' · '+(s.port?.ready?'vlastní kosmodrom':E.year(s)>=2017?'opakovaně použitelná raketa':'kosmická agentura'));
+  p('Vyber město na mapě pro prodej služeb. GPS zrychlí odbavení vlaků, ostatní družice zvětší dosah. Od 2017 levnější komerční starty (−32 %), zásobený kosmodrom od 2120 ušetří dalších 28 % – herní odhad.');
+  for(const [k,[name,y]] of Object.entries(T.orbit)){
+   const b=button(name+' · '+y+' · '+money(T.launchPrice(s,k)),'launch-'+k,()=>{const r=T.launch(s,k,city);if(!r.error){office.close();ops.satellite(r)}},row());b.disabled=!!T.launch(s,k,city).error;
   }
   for(const [i,a] of T.items(s).entries()){
    h(T.tech[a.kind][0]+' · '+G.place(a.pid).name+(a.to?' → '+G.place(a.to).name:''));pair('Stav techniky',T.node(a)&&!T.powered(s,a)?'Chybí elektřina':Math.round(100*T.health(s,a))+' %');
@@ -175,7 +186,7 @@ globalThis.makeCompany=function(api,ops){
  }
  function open(i){tab=i;office.classList.toggle("wide19",i===6);note('');$('heading').textContent=P.names[profile]+' · '+E.year(s);desk.replaceChildren();$('tabs').replaceChildren();
   const k=selected();$('heading').textContent=(k?Holding.branches[k][0]:s.holding.name)+' · '+E.year(s);
-  ['Firma','Bilance','Éry','Profily',k==='agro'?'Farmy':'Reality','Sítě','Trh'].forEach((t,j)=>{if(!k||[0,3,6].includes(j)||j===4&&['agro','estate'].includes(k)||j===2&&k==='transit')button(t,'tab'+j,()=>open(j),$('tabs'),i===j)});[dashboard,accounts,timeline,profiles,portfolio,network,ui.panel][i]();if(s.market.lost&&i!==3)for(const b of desk.querySelectorAll("button"))b.disabled=true;if(s.month>=E.END&&i===2)for(const b of desk.querySelectorAll('button'))b.disabled=true;if(!office.open)office.showModal();office.scrollTop=0}
+  ['Firma','Bilance','Éry','Profily',k==='agro'?'Farmy':'Reality','Sítě','Konkurence'].forEach((t,j)=>{if(!k||[0,3,6].includes(j)||j===4&&['agro','estate'].includes(k)||j===2&&k==='transit')button(t,'tab'+j,()=>open(j),$('tabs'),i===j)});button("Bezpečnost"+(s.safety.cases.length?" · "+s.safety.cases.length:""),"tab7",()=>open(7),$("tabs"),i===7);button("Noviny","paper20",()=>press.show(),$("tabs"));[dashboard,accounts,timeline,profiles,portfolio,network,ui.panel,safety][i]();if(s.market.lost&&i!==3)for(const b of desk.querySelectorAll("button"))b.disabled=true;if(s.month>=E.END&&i===2)for(const b of desk.querySelectorAll('button'))b.disabled=true;if(!office.open)office.showModal();office.scrollTop=0}
  $('company').onclick=()=>open(0);$('calendar').onclick=()=>open(selected()&&selected()!=='transit'?0:2);$('player').onclick=()=>open(3);$('closeOffice').onclick=()=>office.close();
  $('learn').onclick=()=>{coach=true;lastTask='';if(!s.lines.length&&!s.edges.length){api.fly(World.get('Praha'));ops.road()}};
  $('dismiss').onclick=()=>coach=false;
@@ -189,12 +200,13 @@ globalThis.makeCompany=function(api,ops){
  }
  const controls=['build','lines','learn','pace','pause'];let prevMonth=-1;
  function update(){if(!failed&&(version!==G.revision(s)||performance.now()-stamp>5000))save();
-  ui.update();const done=s.month>=E.END||s.market.lost,name=P.names[profile]+(failed?' ⚠':'');
+  press.update();ui.update();deals.reward();const done=s.month>=E.END||s.market.lost,name=P.names[profile]+(failed?' ⚠':'');
   if(prevMonth!==s.month){prevMonth=s.month;$('calendar').textContent=s.market.lost?'Úpadek':done?'Cíl · 2150':date(s.month)}
+  if($('player').dataset.rank!==deals.title(s))$('player').dataset.rank=deals.title(s);
   if($('player').textContent!==name)$('player').textContent=name;
   for(const id of controls)if($(id).disabled!==done)$(id).disabled=done;
   if(done&&!finished){finished=true;coach=false;ops.reset();save();if(!office.open||tab!==3)open(0)}
   if($('coach').hidden===coach)$('coach').hidden=!coach;if(coach)guide();
  }
- return {update};
+ return {update,afterDraw:press.afterDraw};
 };

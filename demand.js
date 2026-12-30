@@ -98,7 +98,7 @@ globalThis.Demand=(()=>{
   const interest=market*rate*other*comfort*Math.min(1.15,Math.pow(v.freq,.72))*(1+.12*Math.min(2,feeds)*.55)*Math.pow(.68,l.transfers||0)
    /((1+v.km/reach)*(1+v.hours/(v.air?22:v.far?5:.28))*(l.tariff??1)**1.35);
   const raw=interest/v.supply,loss=Math.max(0,raw-1)*v.supply;
-  const load=Math.min(1,raw)*(v.air?.87:v.f==='tram'?.68:v.far?.78:1)/(1+peers);
+  const load=Safety.demand(s,l)*Math.min(1,raw)*(v.air?.87:v.f==='tram'?.68:v.far?.78:1)/(1+peers);
   return {...v,A,B,peers,purpose,interest,loss,load,reason:!market?'chybí zdroj nebo cíl':peers?'souběžné spoje':v.freq<.8?'řídké spoje':loss?'plná kapacita, část lidí odchází':'velikost trhu, čas a cena'};
  }
  function board(s,l){const d=pair(s,l),n=l.capacity*d.load+(l.fraction||0);l.fraction=n-Math.floor(n);return Math.floor(n)}

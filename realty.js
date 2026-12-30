@@ -11,7 +11,7 @@ globalThis.Realty=(()=>{
  add(4,[['parcel','Koupit půdu',0,0,1900,.2]]);
  add(5,Object.entries(Telecom.sites).map(([k,[name,y,n]])=>[k,name,n,0,y,k==='dataCentre'?.18:.1]));
  const since=(k,p)=>k==='tower'&&p?({north:1900,europe:1931,latin:1923,east:1929,west:1959,africa:1939,pacific:1958})[Chronicle.region(p)]:types[k].year;
- const units=a=>a.nx*a.nz,ready=(s,a)=>a.ready<=s.month,local=(a,b)=>a.pid===b.pid,near=(a,b,r)=>local(a,b)&&Transport.dist(a,b)<r;
+ const units=a=>a.nx*a.nz,ready=(s,a)=>!a.damage&&a.ready<=s.month,local=(a,b)=>a.pid===b.pid,near=(a,b,r)=>local(a,b)&&Transport.dist(a,b)<r;
  const width=a=>types[a.kind].size*a.nx,depth=a=>types[a.kind].size*a.nz;
  function plots(a){const out=[],d=types[a.kind].size;
   for(let i=0;i<a.nx;i++)for(let j=0;j<a.nz;j++)out.push({x:a.x+d*(i-(a.nx-1)/2),z:a.z+d*(j-(a.nz-1)/2),y:a.y});return out}

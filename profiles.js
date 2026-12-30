@@ -17,6 +17,8 @@ globalThis.Profiles=(()=>{
   if(legacy)s.staleCeny=1900;
   check(s?.staleCeny===1900);
   if(s&&!Object.hasOwn(s,'holding')&&Array.isArray(s.assets))Holding.migrate(s);
+  if(!Object.hasOwn(s,"safety"))s.safety=Safety.init();
+  if(!Object.hasOwn(s,"press"))s.press=Press.init();
   if(!s.market){s.market=Market.init(1,true);s.racing=false;for(const b of [s.book,s.annual,...s.past,...s.years])b.tax=0}
   check(format==='TB-1'&&s&&Object.keys(G.create()).every(k=>Object.hasOwn(s,k)));
   const int=(n,max=1e15)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
@@ -27,7 +29,7 @@ globalThis.Profiles=(()=>{
   const cargo=["kontejnery",G.people,G.mail,"zboží",...Object.keys(G.recipes),...G.products,...Farms.cargo];
   const bin=x=>dict(x)&&Object.entries(x).every(([k,n])=>cargo.includes(k)&&Number.isFinite(n)&&n>=0);
   check(int(s.month,E.END)&&Number.isFinite(s.time)&&s.time>=0&&Math.floor(s.time/E.MONTH)===s.month&&s.time<=E.END*E.MONTH);
-  const m=s.market;check(dict(m)&&int(m.difficulty,3)&&typeof m.classic==="boolean"&&(!m.classic||m.difficulty===1)&&int(m.distress,6)&&m.lost===(m.distress===6)&&typeof m.layer==="boolean"&&[.8,1,1.25].includes(m.price));
+  const m=s.market;check(dict(m)&&int(m.difficulty,3)&&typeof m.classic==="boolean"&&(!m.classic||m.difficulty===1)&&int(m.distress,6)&&m.lost===(m.distress===6||!!m.sale)&&typeof m.layer==="boolean"&&[.8,1,1.25].includes(m.price));
   check(list(m.news,16)&&m.news.every(x=>int(x.month,s.month)&&typeof x.text==="string"&&x.text.length<=240));
   check(int(s.version)&&int(s.next)&&s.next>0&&int(s.debt,Market.rules(s).limit)&&s.debt%50000===0&&int(Math.abs(s.cash))&&typeof s.cash==='number'&&int(s.record)&&int(s.income));
   check(ledger(s.book)&&ledger(s.annual)&&list(s.past,12)&&s.past.every(ledger)&&list(s.years,251)&&s.years.length===Math.floor(s.month/12)&&s.years.every(ledger));
@@ -84,6 +86,8 @@ globalThis.Profiles=(()=>{
    check(!Sizes.needs(s,a,b,r,x).cost);Sizes.setup(Object.assign(l,r),r,x);
    l.duration=l.base*(1+Math.min(1.5,Math.max(0,E.age(s,l)*Market.rules(s).wear/x.life-1)*.5));
   }
+  Safety.validate(s,check,int,list,dict);
+  Press.validate(s,check,int,list);
   Holding.validate(s,check,int,list,dict);Telecom.validate(s,check,int);
   check(list(m.firms,bot?0:Market.rules(s).count)&&list(m.retired,6));
   check(bot?int(m.bot,5)&&!s.racing:m.bot==null);
@@ -92,6 +96,8 @@ globalThis.Profiles=(()=>{
    check(b.month===s.month&&b.time===s.month*E.MONTH&&b.market.difficulty===m.difficulty&&b.market.classic===m.classic);return b;
   });
   check(ids19.every(i=>int(i,Market.rules(s).count-1))&&new Set(ids19).size===ids19.length);
+  Market.validateDeals(s,check,int,list,x=>decode(encode(x),true),bot);
+  Market.validateCareer(s,check,int,list);
   return Market.bind(s);
  }
  function store(storage){

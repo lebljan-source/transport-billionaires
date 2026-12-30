@@ -37,5 +37,5 @@ globalThis.makeSound=function(game){
   }catch{btn.title='Zvuk se nepodařilo spustit'}
  };
  document.addEventListener('visibilitychange',()=>{if(ctx)document.hidden?ctx.suspend():ctx.resume()});
- return {update:score,get state(){return ctx?.state},get beat(){return beat}};
+ return {award(){if(mode&&ctx?.state==='running')note(430,ctx.currentTime,.72,.15,'triangle',.02,1320)},update:score,get state(){return ctx?.state},get beat(){return beat}};
 };

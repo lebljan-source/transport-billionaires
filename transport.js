@@ -130,6 +130,7 @@ globalThis.Transport=(()=>{
  }
  function hit(s,p,q){return nearest(s.stops.filter(a=>a.pid===p.id),q,.126)||s.edges.find(e=>!e.remote&&e.pid===p.id&&e.points.some((b,i)=>i&&segment(q,e.points[i-1],b)<.085))}
  function remove(s,obj){
+  if(obj?.damage)return "Nejdřív proveď opravu ve Firmě.";
   if(!obj)return 'Klikni na vlastní stavbu.';
   if(obj.id===s.port?.id)return 'Tady stojí kosmodrom.';
   if(s.lines.includes(obj)){E.book(s,'resale',E.prodej(s,obj));s.lines.splice(s.lines.indexOf(obj),1);s.version++;return null}
@@ -255,6 +256,7 @@ globalThis.Transport=(()=>{
   E.book(s,'investment',cost);remember(s,[],null,cost,false,-1,[],null,null,{items,name,a});return plan;
  }
  function replace(s,l,size,cars){
+  if(l.damage)return {error:"Nejdřív proveď opravu ve Firmě."};
   if(!s.lines.includes(l))return {error:'Linka už neexistuje.'};
   const x=Sizes.spec(l.vehicle,size,cars),q=Sizes.needs(s,stop(s,l.a),stop(s,l.b),l,x);
   if(q.error||q.cost)return {error:q.error||q.name};
@@ -313,14 +315,14 @@ globalThis.Transport=(()=>{
   while(dt>0&&!s.market.lost&&s.month<E.END){
    const end=(s.month+1)*E.MONTH,span=Math.min(dt,end-s.time,1);
    tick(s,span);dt-=span;
-   if(s.time>=end){s.time=end;E.close(s);if(s.market.distress===1&&s.market.bot==null)dt=0}
+   if(s.time>=end){s.time=end;E.close(s);if((s.market.distress===1||s.market.warning!=null)&&s.market.bot==null)dt=0}
    s.record=Math.max(s.record,E.value(s));
   }
  }
  function tick(s,dt){
   s.time+=dt;
   for(const key in s.stocks){const bin=s.stocks[key];for(const c in bin)if(!Demand.human(c)&&!products.includes(c)&&c!=="zboží")bin[c]=Math.min(Math.max(180,bin[c]),bin[c]+dt*(3.4))}
-  for(const l of s.lines){let left=dt;
+  for(const l of s.lines){if(Safety.blocked(s,l))continue;let left=dt;
    while(left>0){
     if(l.wait>0){const t=Math.min(l.wait,left);l.wait-=t;left-=t;if(!l.wait)load(s,l)}
     else{const rest=(l.dir===1?1-l.t:l.t)*l.duration;

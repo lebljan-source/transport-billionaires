@@ -3,6 +3,10 @@
 if(typeof module!=='undefined'&&module.exports)require('./ceny');
 if(typeof module!=="undefined"&&module.exports)require("./market");
 if(typeof module!=="undefined"&&module.exports)require("./firms");
+if(typeof module!=="undefined"&&module.exports)require("./deals");
+if(typeof module!=="undefined"&&module.exports)require("./career");
+if(typeof module!=="undefined"&&module.exports)require("./press");
+if(typeof module!=="undefined"&&module.exports)require("./safety");
 globalThis.Economy=(()=>{
  const MONTH=18,END=251*12,launchCost=5000000,targets=[500000,1000000,10000000,100000000,1000000000];
  const eras=[[1900,'Věk páry'],[1918,'Motory'],[1950,'Věk proudu'],[1980,'Magnety'],[2030,'Čistá energie'],[2070,'Vakuové tratě'],[2120,'Ke hvězdám']];
@@ -30,7 +34,7 @@ globalThis.Economy=(()=>{
  }
  if(typeof module!=='undefined'&&module.exports){require('./realty');require('./holding')}
  const empty=()=>({sales:0,run:0,tax:0,interest:0,investment:0,credit:0,rent:0,retail:0,upkeep:0,resale:0});
- const init=()=>({staleCeny:1900,holding:Holding.init(),month:0,debt:0,book:empty(),annual:empty(),past:[],years:[],growth:{},service:{},racing:false,rivals:[{cash:250000,hubs:[]},{cash:250000,hubs:[]}],port:null,record:250000});
+ const init=()=>({staleCeny:1900,press:Press.init(),safety:Safety.init(),holding:Holding.init(),month:0,debt:0,book:empty(),annual:empty(),past:[],years:[],growth:{},service:{},racing:false,rivals:[{cash:250000,hubs:[]},{cash:250000,hubs:[]}],port:null,record:250000});
  function book(s,key,n){s.book[key]+=n;s.annual[key]+=n;s.cash+=['sales','credit','rent','retail','resale'].includes(key)?n:-n}
  const operating=b=>b.sales+b.rent+b.retail-b.run-b.upkeep-b.interest-(b.tax||0);
  const net=b=>operating(b)+b.resale-b.investment+b.credit;
@@ -41,11 +45,11 @@ globalThis.Economy=(()=>{
  const wages=(s,l)=>Math.round(running(s,l)*.35);
  function running(s,l){if(l.base)return Demand.running(s,l);const v=l.vehicle,worn=Math.min(3,age(s,l)/life(v));
   return Math.ceil((v==='bus'?3600:fleet[v][4])*(v==='tube'?.009:.004)*(1+worn*worn)*(year(s)>=2070&&family[v]==='ship'?.65:1))}
- function renew(s,l){const n=Sizes.current(l).price;if(!s.lines.includes(l)||!Holding.allowed(s,"transit",n)||!age(s,l))return false;
+ function renew(s,l){const n=Sizes.current(l).price;if(l.damage||!s.lines.includes(l)||!Holding.allowed(s,"transit",n)||!age(s,l))return false;
   Holding.debit(s,'transit',n);book(s,'investment',n);l.born=s.month;l.duration=l.base;return true}
  // Dopravní stavby: za 60 let odepsat až na 20 %, na zemi zůstává pozemek.
  const stavba=(s,a)=>Math.max(.2,.8-(s.month-a.built)/1200);
- const prodej=(s,l)=>Math.round(Sizes.current(l).price*Math.max(.05,.9-age(s,l)*Market.rules(s).wear/Sizes.current(l).life*.8));
+ const prodej=(s,l)=>l.wreck?0:Math.round(Sizes.current(l).price*Math.max(.05,.9-age(s,l)*Market.rules(s).wear/Sizes.current(l).life*.8));
  function value(s){return s.cash-s.debt+Object.values(Holding.assets(s)).reduce((a,b)=>a+b,0)}
  function transportValue(s){
   let stops=0,edges=0,fees=0,cars=0;
@@ -68,16 +72,16 @@ globalThis.Economy=(()=>{
   if(r.ocel>=100&&r.palivo>=100&&r.cestující>=250&&r.regions.length>=2){r.ready=true;s.version++}
  }
  const share=(s,id)=>Market.city(s,id);
- function close(s){const old=era(s);Market.advance(s);const network=Telecom.close(s);if(s.assets.length)Realty.close(s);
+ function close(s){const old=era(s);Market.advance(s);Safety.close(s);const network=Telecom.close(s);if(s.assets.length)Realty.close(s);
   for(const a of s.stops)book(s,"run",Demand.fixed(s,a));
-  for(const l of s.lines){const cost=running(s,l);l.spent+=cost;book(s,'run',cost)}
+  for(const l of s.lines){const cost=l.wreck?0:Math.ceil(running(s,l)*(s.safety.maintenance===0?.9:1));l.spent+=cost;book(s,'run',cost)}
   book(s,'interest',Math.ceil(s.debt*Market.interest(s)));Market.settle(s);Holding.close(s,network);s.past.unshift(s.book);s.past.length=Math.min(12,s.past.length);s.book=empty();
   for(const [id,n] of Object.entries(s.service)){const p=Transport.place(id),d=district(s,p);
    s.growth[id]=Math.min(p.pop*2,(s.growth[id]||0)+Math.ceil(Math.min(n*2,base(s,p)*.001)));if(d!==district(s,p))s.version++}
   s.service={};s.month++;
   if(s.month%12===0){s.years.unshift(s.annual);s.annual=empty()}
   for(const l of s.lines)l.duration=l.base*(1+Math.min(1.5,Math.max(0,age(s,l)*Market.rules(s).wear/Sizes.current(l).life-1)*.5));
-  if(old!==era(s))s.version++;Market.notice(s);Market.turn(s);
+  if(old!==era(s))s.version++;Market.notice(s);Market.turn(s);Press.close(s);Market.review(s);
  }
  return {region,transportValue,stavba,prodej,wages,MONTH,END,launchCost,targets,eras,year,era,fleet,family,since,classes,allowed,init,book,operating,net,loan,age,life,running,renew,value,population,district,space,supply,share,close};
 })();

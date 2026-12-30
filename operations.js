@@ -149,7 +149,7 @@ globalThis.makeOperations=function(api,canvas){
  function roster(){const box=$('roster');box.replaceChildren();for(const l of [...s.lines].reverse()){
   const a=G.stop(s,l.a),b=G.stop(s,l.b),row=document.createElement('article');box.append(row);
   const title=document.createElement('b'),info=document.createElement('div'),buttons=document.createElement('div');buttons.className='row';
-  title.textContent=`${G.fleet[l.vehicle][0]} · ${Sizes.current(l).label} · ${l.id} · ${name(a)} → ${name(b)}`;info.id='stat'+l.id;row.append(title,info,buttons);
+  title.textContent=`${l.brand?l.brand+' · ':''}${G.fleet[l.vehicle][0]} · ${Sizes.current(l).label} · ${l.id} · ${name(a)} → ${name(b)}`;info.id='stat'+l.id;row.append(title,info,buttons);const warning=document.createElement("small");warning.textContent=Safety.blocked(s,l)?"Uzavřeno · Firma → Bezpečnost":riskLabel(s,l);row.insertBefore(warning,buttons);
   for(const [t,fn] of [['Ukázat',()=>{dialog.close();api.fly(G.place(a.pid))}],['Zrušit a prodat za '+money(Economy.prodej(s,l)),()=>{G.remove(s,l);roster();catalog.reset()}]]){const el=document.createElement('button');el.textContent=t;el.onclick=fn;if(t.startsWith('Z'))el.className='cancel';buttons.append(el)}
   const renew=document.createElement('button');renew.id='renew'+l.id;renew.textContent='Obnovit · '+money(Sizes.current(l).price);renew.disabled=!Economy.age(s,l)||!Holding.allowed(s,"transit",Sizes.current(l).price);renew.onclick=()=>{Economy.renew(s,l);roster();quote()};buttons.append(renew);
   const swap=document.createElement('button');swap.id='swap'+l.id;swap.textContent='Vyměnit';swap.onclick=()=>catalog.change(l);buttons.append(swap);
@@ -168,7 +168,7 @@ globalThis.makeOperations=function(api,canvas){
  }}
  $('lines').onclick=()=>{toggle(false);catalog.mode(null);fill('from',s.stops.map(a=>[a.id,name(a)]),preferred[0]);destinations();roster();dialog.showModal();dialog.scrollTop=0};$('closeLines').onclick=()=>dialog.close();
  let prevCash,prevReceipt,prevYear;
- function step(dt){if(!paused&&!planner.property()&&!$('office').open&&!dialog.open)G.step(s,dt*speed);if(prevCash!==s.cash||prevYear!==Economy.year(s)){prevCash=s.cash;prevYear=Economy.year(s);$('cash').title=Ceny.nominal(s.cash,prevYear).toLocaleString('cs-CZ')+' Kč';$('cash').textContent=money(s.cash)}
+ function step(dt){if(!paused&&!document.querySelector('.award21[open]')&&!$("edition").open&&!planner.property()&&!$('office').open&&!dialog.open)G.step(s,dt*speed);if(prevCash!==s.cash||prevYear!==Economy.year(s)){prevCash=s.cash;prevYear=Economy.year(s);$('cash').title=Ceny.nominal(s.cash,prevYear).toLocaleString('cs-CZ')+' Kč';$('cash').textContent=money(s.cash)}
   const r=s.last;$('receipt').hidden=s.month>=Economy.END||!visible('transit')||!r||s.time-r.time>3*speed;if(r&&r!==prevReceipt&&!$('receipt').hidden){prevReceipt=r;const text=(s.income===r.value?'První tržba! ':'')+`+${Ceny.castka(r.value,Ceny.rok(Math.floor(r.time/Economy.MONTH)))} · ${r.cargo} × ${r.n}`;if($('receipt').textContent!==text)$('receipt').textContent=text}
   if(dialog.open&&s.time-lastStat>.3){lastStat=s.time;stats();quote()}
  }

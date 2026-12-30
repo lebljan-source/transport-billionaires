@@ -35,11 +35,11 @@ Object.assign(Market,(()=>{
  function city(s,pid){const n=t=>t.lines.reduce((a,l)=>a+(ends(t,l).some(x=>x.pid===pid)?score(t,l):0),0),sum=all(s).reduce((a,t)=>a+n(t),0);return sum?n(s)/sum:1}
  function demand(s,pid,category){const price=s.market.price;let n=0;
   for(const t of others(s))if(t.assets.some(a=>a.pid===pid&&Realty.ready(t,a)&&(category==='agro'?a.farm:category==='tel'?Telecom.node(a):Realty.types[a.kind].group===category)))n+=(price/t.market.price)**2;
-  return Math.min(1,price**-1.4)/(1+n);
+  return Safety.impact(s,pid)*Math.min(1,price**-1.4)/(1+n);
  }
  function occupied(s,a){return others(s).some(t=>t.assets.some(b=>a.pid===b.pid&&Realty.covers(b,a.x,a.z,Math.max(Realty.width(a),Realty.depth(a))/2)))}
  function quote(s,p,a){return others(s).some(t=>t.stops.some(b=>p.id===b.pid&&Transport.dist(a,b)<.8))?1.25:1}
- function found(s,i){const b=Transport.create(s.market.difficulty);b.racing=false;b.market.bot=i;b.market.classic=s.market.classic;
+ function found(s,i){const b=Transport.create(s.market.difficulty);b.racing=false;b.market.bot=i;b.market.since=s.month;b.market.classic=s.market.classic;
   b.month=s.month;b.time=s.month*Economy.MONTH;b.years=s.years.map(()=>Economy.init().annual);b.holding.name=names[i][0];
   s.market.firms.push(b);owners.set(b,s);M.report(s,`${b.holding.name} zahajuje činnost • ${names[i][3]}.`);return b;
  }
@@ -94,31 +94,21 @@ Object.assign(Market,(()=>{
   for(const a of Telecom.items(b))if(Telecom.health(b,a)<.55&&b.cash>a.cost)Telecom.refit(b,a);
  }
  function advance(s){if(!s.racing)return;
-  for(const b of bind(s).market.firms)Transport.step(b,Economy.MONTH);
+  for(const b of bind(s).market.firms){
+   b.safety.accidents=s.safety.accidents;const before=b.safety.next;Transport.step(b,Economy.MONTH);
+   for(const c of b.safety.cases)if(c.num>=before&&Press.local(s,c.pid))Press.publish(s,{month:s.month,pid:c.pid,headline:Safety.names[c.k],tag:"Herní událost · konkurence",text:b.holding.name+" hlásí přerušení provozu. Opravu zajišťuje dopravce.",action:0});
+  }
  }
  function turn(s){if(!s.racing||s.market.lost||s.month>=Economy.END)return;
   const m=s.market,r=M.rules(s);
   for(let i=0;i<r.count;i++){
    if(m.retired.includes(i))continue;
    let b=m.firms.find(t=>t.market.bot===i);
-   if(b?.market.lost){m.firms.splice(m.firms.indexOf(b),1);m.retired.push(i);M.report(s,names[i][0]+' končí v úpadku.');continue}
+   if(b?.market.lost){M.bankrupt(s,b);continue}
    const first=!b;if(first){if(s.month<(m.difficulty===0?24:2)+i*3||Economy.year(s)<names[i][4])continue;b=found(s,i)}
    if(first||s.month%r.pace===i%r.pace)decide(s,b,first);
    if(i<2)s.rivals[i]={cash:Math.max(0,b.cash),hubs:[...new Set(b.stops.map(x=>x.pid).filter(id=>Transport.place(id).pop))].slice(0,16)};
   }
  }
- function offer(s,b){const assets=Object.values(Holding.assets(b)).reduce((n,x)=>n+x,0),cost=Math.ceil(assets*1.15+5000);
-  const ok=!s.market.lost&&s.market.firms.includes(b)&&Holding.free(s)>=cost&&['stops','lines','assets','edges'].every(k=>s[k].length+b[k].length<=({lines:500,assets:500})[k]||['stops','edges'].includes(k)&&s[k].length+b[k].length<=2000);
-  return {cost,ok};
- }
- function acquire(s,b,cost){const q=offer(s,b);if(!q.ok||cost!==q.cost)return false;
-  // Odkup provozu, nikoli peněžních zůstatků. Čísla objektů jsou lokální firmě.
-  const {stops,edges,lines,assets,holding}=structuredClone({stops:b.stops,edges:b.edges,lines:b.lines,assets:b.assets,holding:b.holding});
-  const ids=new Map();for(const x of [...stops,...edges,...lines]){ids.set(x.id,s.next);x.id=s.next++}
-  for(const x of [...edges,...lines]){x.a=ids.get(x.a);x.b=ids.get(x.b)}for(const l of lines)l.edges=l.edges.map(id=>ids.get(id));
-  s.stops.push(...stops);s.edges.push(...edges);s.lines.push(...lines);s.assets.push(...assets);s.holding.links.push(...holding.links);
-  for(const k of Object.keys(holding.fund))s.holding.fund[k]??=0;
-  Economy.book(s,'investment',cost);Transport.settle(s);s.market.firms.splice(s.market.firms.indexOf(b),1);s.market.retired.push(b.market.bot);M.report(s,'Přebíráš provoz '+b.holding.name+'.');return true;
- }
- return {names,bind,others,ends,match,share,slots,city,demand,occupied,quote,found,advance,turn,offer,acquire};
+ return {names,bind,others,ends,match,share,slots,city,demand,occupied,quote,found,advance,turn};
 })());
