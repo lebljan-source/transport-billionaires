@@ -104,6 +104,7 @@ async function start(){
   text('type',(close?(p.pop?'MĚSTO':'PRŮMYSL'):view.d>8300?'PLANETA':'MAPA')+' • '+Economy.year(api.game));
   text('location',close?p.name:mode==='europe'?'Evropa':view.d>8300?'Země':'Krajina');
   Dobova.update(close?p:null,year);
+  $('town28').hidden=$('quiet28').hidden=!(close&&p.pop&&local?.place===p&&Economy.population(api.game,p));
   text('history',close&&p.pop?Monuments.note(p,year):'');
   text('info',close?(p.pop?((year>2020?'Scénář':growth?'Herní odhad':Chronicle.series(p).some(v=>v.year===year&&!v.estimate)?'Sčítání':'Odhad')+' · '+Economy.population(api.game,p).toLocaleString('cs-CZ')+' obyv.'):p.kind.toUpperCase()):Math.abs(view.lat).toFixed(2)+'° '+(view.lat>=0?'s. š.':'j. š.')+'   /   '+Math.abs(view.lon).toFixed(2)+'° '+(view.lon>=0?'v. d.':'z. d.'));
   $('north').firstChild.style.transform=`rotate(${view.yaw}rad)`;

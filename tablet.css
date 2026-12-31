@@ -1,0 +1,28 @@
+#load{z-index:90;text-align:center;align-content:center;gap:12px;pointer-events:none}
+progress{max-width:100%;accent-color:var(--mint)}
+#graphics section{border-top:1px solid #fff3;padding-top:12px;line-height:1.5}
+#graphics small{display:block;color:#b6cdd6}
+#offline30{color:var(--mint)}
+#options.update30::after{content:'';position:absolute;right:3px;bottom:5px;border-radius:50%;background:#ffcb6b;width:12px;height:12px}
+#update30{background:var(--mint);color:#082536}
+#update30[hidden]{display:none}
+#zoom #north{padding:0;display:grid;place-items:center}#zoom #north svg{width:30px;height:30px;display:block;position:static}
+@media(max-width:540px){
+ #office .levels19 :is(th,td){white-space:normal;padding:5px 2px;font-size:12px;overflow-wrap:normal}
+ #office .levels19 button{padding-inline:3px;white-space:normal;min-width:44px;font-size:12px}
+}
+#builder #historyBar button{white-space:normal;line-height:1.15;height:auto;overflow-wrap:anywhere;overflow:visible}
+dialog input:not([type=file]){min-width:44px;min-height:44px;max-width:100%;font-size:16px}
+#graphics input[type=checkbox]{min-width:22px;min-height:22px}
+dialog{max-width:96vw;max-height:94dvh;overflow-wrap:anywhere;overscroll-behavior:contain}
+dialog button{height:auto;white-space:normal;line-height:1.25;max-width:100%}
+#builder #tools,#builder #sectors{flex-wrap:wrap;justify-content:center;overflow:visible}
+#builder #tools button,#builder #sectors button{max-width:100%;height:auto;white-space:normal;line-height:1.18}
+#companyBar{flex-wrap:wrap;justify-content:center;overflow:visible}
+@media (max-width:940px){
+ #companyBar :is(#demandMap,#coverage){display:none}
+ #companyBar button{padding-inline:6px;font-size:12px}
+ #companyBar #branch{max-width:94px}
+ #builder :is(#sectors,#tools){gap:2px}
+ #builder #tools button,#builder #sectors button{font-size:12px;padding:0 6px}
+}

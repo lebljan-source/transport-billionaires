@@ -6,10 +6,16 @@ globalThis.Graphics=(()=>{
   {label:'Střední',ratio:1.15,pixels:1550000,grid:192,shadow:1536,mirror:480,hz:6},
   {label:'Vysoká',ratio:1.65,pixels:2350000,grid:256,shadow:2048,mirror:640,hz:12}
  ];
- function control(){
-  let slow=0,fast=0,delay=0,level=1;
-  return {get current(){return levels[level]},set(mode){level=mode==='low'?0:mode==='high'?2:1;slow=fast=delay=0},
-   sample(fps){ // one observation per second, with cooldown after changing quality
+ const tablet={...levels[0],label:'Slabší tablet',pixels:490000,ratio:.72,grid:112};
+ function control(touch=false){
+  let slow=0,fast=0,delay=0,level=1,seconds=0;
+  return {get current(){return level<0?tablet:levels[level]},set(mode){level=mode==='tablet'?-1:mode==='low'?0:mode==='high'?2:1;slow=fast=delay=seconds=0},
+   sample(fps){ // Na dotyku necyklit mezi profily při každé změně scény.
+    if(touch){
+     slow=fps<48?slow+1:0;
+     if(++seconds>=2&&slow>=2&&level>=0){level=-1;return true}
+     return false;
+    }
     if(delay){delay--;return false}
     slow=fps<52?slow+1:0;fast=fps>=59?fast+1:0;
     if(slow>=2&&level>0)level--;
@@ -20,8 +26,9 @@ globalThis.Graphics=(()=>{
  }
  function setup(resize){
   const $=id=>document.getElementById(id),picker=$('quality'),counter=$('fps'),check=$('showFps'),panel=$('graphics');
-  const ctl=control(),key='tb.quality';let start=-1,n=0;
-  try{const saved=localStorage.getItem(key);if(['low','medium','high','auto'].includes(saved))picker.value=saved}catch{}
+  const touch=navigator.maxTouchPoints>0,ctl=control(touch),key='tb.quality';let start=-1,n=0;
+  if(touch)picker.value='auto';
+  try{const saved=localStorage.getItem(key);if(['tablet','low','medium','high','auto'].includes(saved))picker.value=saved}catch{}
   ctl.set(picker.value);
   function update(){start=-1;n=0;$('effective').textContent='Právě teď: '+ctl.current.label;resize()}
   picker.onchange=()=>{try{localStorage.setItem(key,picker.value)}catch{}ctl.set(picker.value);update()};

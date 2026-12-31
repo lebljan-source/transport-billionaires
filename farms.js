@@ -14,8 +14,8 @@ globalThis.Farms=(()=>{
   if(lat<26)list.push('coffee','cane','cotton','rice');else if(lat<42&&['east','west'].includes(r))list.push('rice');return list;
  }
  const price=a=>3200+Realty.units(a)*800;
- function start(s,a,k){if(!s.assets.includes(a)||!Land.lot(a)||s.month>=Economy.END)return false;
-  if(k===null&&a.farm){delete a.farm;delete a.batch}
+ function start(s,a,k){if(Dejiny.blocked(s,a)||!s.assets.includes(a)||!Land.lot(a)||s.month>=Economy.END)return false;
+  if(k===null&&a.farm){delete a.farm;delete a.batch;delete a.trend}
   else if(!a.farm&&!a.lease&&!Land.occupied(s,a)&&choices(a).includes(k)&&Holding.allowed(s,"agro",price(a))){
    a.farm=k;Holding.debit(s,'agro',price(a));Economy.book(s,'investment',price(a));
   }else return false;
@@ -39,7 +39,7 @@ globalThis.Farms=(()=>{
   a.sales+=value;Economy.book(s,"retail",value);
  }
  function close(s,a){if(!a.farm)return;
-  a.harvest=harvest(s,a);produce(a,crops[a.farm][1],a.harvest,s.time);
+  a.harvest=Obsluha.output(a,'trend',harvest(s,a));produce(a,crops[a.farm][1],a.harvest,s.time);
   const cost=Math.ceil(Realty.units(a)*14*tech(Economy.year(s))[1]);a.run+=cost;Economy.book(s,'upkeep',cost);
  }
  const output=a=>a.farm?crops[a.farm][1]:works[a.kind]?.[1];
@@ -54,12 +54,12 @@ globalThis.Farms=(()=>{
  const expired=(s,l)=>fresh[l.cargo]&&s.time-l.picked>fresh[l.cargo]*(chilled(l)?4:1);
  function load(s,l,b){for(const a of sites(s,b))if(output(a)===l.cargo&&a.batch?.n){const u=a.batch;
    if(fresh[l.cargo]&&s.time-u.at>fresh[l.cargo]){u.n=0;continue}
-   l.picked=u.at;l.load=Math.min(u.n,l.capacity);u.n-=l.load;break
+   l.picked=u.at;l.load=Math.min(u.n,l.capacity);u.n-=l.load;Obsluha.pick(a,'trend',l.load);break
   }}
  function unload(s,l,b,n){const c=l.cargo;
   if(expired(s,l)){l.spoiled=(l.spoiled||0)+n;return false}
   const a=sites(s,b).find(x=>accepts(x,c));if(!a)return !!existing(b);
-  if(inputs[c])produce(a,output(a),n,s.time);
+  if(inputs[c])produce(a,output(a),Obsluha.output(a,'trend',n),s.time);
   else if(food(c))s.service[b.pid]=(s.service[b.pid]||0)+2*n;
   else {const bin=s.stocks['t'+b.id]??={};bin.zboží=Math.min(180,(bin.zboží||0)+n)}
   return true;

@@ -44,6 +44,7 @@ globalThis.makeDealsUI=function(api,{add,button,h,p,row,desk,open,save,money,dat
   button('← Konkurence','back21',()=>open(6));
   if(!b){if(a)auction(a);else p('Tato firma už na trhu nepůsobí.');return}
   summary(b,add('div','',desk,'rank19'));const r=row();watch(b,r,()=>card(i));
+  p(Reklama.active(b)?'Reklama: '+Reklama.label(b.ad)+' · zbývá '+(b.ad.until-b.month)+' měs.':'Bez aktivní reklamy');
   button('Koupě • '+money(M.offer(s,b).cost),'buy19-'+i,()=>preview(b),r,true);
   for(const k of M.sectors(b))button('Jen '+name(k)+' • '+money(M.offer(s,b,k).cost),'division21-'+k,()=>preview(b,k),r);
   h('Provoz a mapa');const places=row();
@@ -84,6 +85,7 @@ globalThis.makeDealsUI=function(api,{add,button,h,p,row,desk,open,save,money,dat
   Profiles.names.forEach((name,i)=>{try{const t=i===profile?s:store.read(i),m=t.market;
    const box=add('div','',desk,'rank19');add('b',name+' · '+title(t),box);add('div',`${M.levels[m.difficulty].name}${m.classic?' · původní sazby':''} · rekord ${Ceny.kc(t.record)} · odznaky ${m.badges.length}/${Object.keys(M.badges).length}`,box);
   }catch{p(name+' · nelze načíst')}});
+  if(s.market.scored){h('Scénáře · nejlepší výsledek');for(const [id,result] of Object.entries(s.market.scored))add('div',Scenare.label({id,result}),desk,result===1?'won':'')}
   h('Odznaky');for(const [id,t] of Object.entries(M.badges)){const won=s.market.badges.includes(id);add('div',(won?'◆ ':'◇ ')+t,desk,won?'won':'')}
   progress();
  }

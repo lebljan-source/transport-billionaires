@@ -37,11 +37,11 @@ globalThis.Linky=(()=>{
   const a=G.stop(s,r.a),b=G.stop(s,r.b),x=Sizes.current(l);
   if(!x||!a||!b||x.kind!==a.kind||!E.allowed(s,l.vehicle,a,b)||l.vehicle==='train'&&r.fast)return false;
   if(Sizes.needs(s,a,b,r,x).cost||ids(r).some(id=>Sizes.needs(s,a,G.stop(s,id),r,x).cost))return false;
-  const v=ids(r);return v.some(i=>v.some(j=>i!==j&&G.options(G.stop(s,i),G.stop(s,j),l.vehicle,s).includes(l.cargo)));
+  const v=ids(r);return Smes.active(l).every(c=>v.some(i=>v.some(j=>i!==j&&G.options(G.stop(s,i),G.stop(s,j),l.vehicle,s).includes(c))));
  }
- function reset(l,r){const next={...l,...r,t:0,dir:1,wait:1.6,load:0,manifest:[],segments:[],entries:{}};
+ function reset(l,r){const next={...l,...r,held:0,full:!!l.full&&(!!l.mix||!D.human(l.cargo)),t:0,dir:1,wait:1.6,load:0,manifest:[],segments:[],entries:{}};
   for(const k of ['pass','picked','via','paths','marks','departure','transfer','park'])if(!Object.hasOwn(r,k))delete next[k];
-  Sizes.setup(next,r,Sizes.current(l));next.duration*=l.duration/l.base||1;return next;
+  Smes.clear(next);Sizes.setup(next,r,Sizes.current(l));next.duration*=l.duration/l.base||1;return next;
  }
  // Přepočet polohy přes zachované stanice, nikoli podle celkové délky nové linky.
  function continueRun(l,r){const v=reset(l,r),old=ids(l),marks=l.marks||[0,1],at=i=>r.via.indexOf(old[i]);
@@ -51,15 +51,15 @@ globalThis.Linky=(()=>{
   v.t=i===j?a:a+(b-a)*(l.t-marks[i])/(marks[j]-marks[i]);
   const neighbor=at(i+l.dir);v.dir=i!==j?l.dir*Math.sign(b-a):neighbor<0?l.dir:Math.sign(neighbor-at(i));
   if(v.t===1)v.dir=-1;if(v.t===0)v.dir=1;v.wait=l.wait;
-  const passengers=l.manifest||(l.load?[{i:l.dir===1?0:1,j:l.dir===1?1:0,n:l.load,...(l.picked==null?{}:{picked:l.picked})}]:[]);
+  const passengers=l.mix&&!l.via?l.mix.filter(p=>p.load).map(p=>({cargo:p.cargo,n:p.load,picked:p.picked,i:l.dir===1?0:1,j:l.dir===1?1:0})):l.manifest||(l.load?[{i:l.dir===1?0:1,j:l.dir===1?1:0,n:l.load,...(l.picked==null?{}:{picked:l.picked})}]:[]);
   for(const m of passengers){const x=at(m.i),y=at(m.j);if(x<0||y<0||(r.marks[y]-v.t)*v.dir<=0||(r.marks[x]-v.t)*v.dir>0)continue;
-   v.manifest.push({...m,i:x,j:y});v.load+=m.n}
+   v.manifest.push({...m,i:x,j:y});v.load+=m.n;if(v.mix)v.mix.find(p=>p.cargo===m.cargo).load+=m.n}
   for(const [index,id] of old.entries())if(at(index)>=0)v.entries[id]=l.entries?.[id]??(index===0?l.boardA:l.boardB)??0;
   return v;
  }
  function pair(l,i,j){const a=l.via[i],b=l.via[j];return {...l,a,b,via:null,dir:1,load:0,km:l.km*Math.abs(l.marks[i]-l.marks[j]),external:false}}
  // Průjezd zastávkou: část volné kapacity rezervujeme pro každou poptávanou relaci.
- function board(s,l,load){
+ function board(s,l,load,mixed=false){
   const i=l.marks.indexOf(l.t),orders=[],human=D.human(l.cargo);
   for(let j=i+l.dir;j>=0&&j<l.via.length;j+=l.dir){
    const p=pair(l,i,j),a=G.stop(s,p.a),b=G.stop(s,p.b);p.external=a.pid!==b.pid;
@@ -71,8 +71,10 @@ globalThis.Linky=(()=>{
   for(const {p,j,weight} of orders){let n;
    if(human){const f=free*weight/total+(l.fraction||0);n=Math.min(l.capacity-l.load,Math.floor(f));l.fraction=f-Math.floor(f)}
    else{p.capacity=Math.min(l.capacity-l.load,Math.ceil(free/total));if(!p.capacity)break;load(s,p);n=p.load}
-   if(n){l.manifest.push({i,j,n,...(p.picked==null?{}:{picked:p.picked})});l.load+=n}
+   if(n){const prev=l.manifest.find(m=>m.i===i&&m.j===j);
+    if(prev)prev.n+=n;else l.manifest.push({i,j,n,...(p.picked==null?{}:{picked:p.picked})});l.load+=n}
   }
+  return (mixed||!human)&&orders.length>0;
  }
  function arrive(s,l,deliver){
   const k=l.marks.indexOf(l.t);l.wait=1.6;l.trips++;
@@ -92,7 +94,7 @@ globalThis.Linky=(()=>{
  }
  function next(l){return l.dir===1?l.marks.find(t=>t>l.t):l.marks.findLast(t=>t<l.t)}
  function plan(s,l,order,estimate=true){
-  if(!s.lines.includes(l)||l.damage||l.transfer)return fail('Vůz není k dispozici.');
+  if(!s.lines.includes(l)||Valky.held(s,l)||l.damage||l.transfer)return fail('Vůz není k dispozici.');
   const t=Market.bind(structuredClone(s)),kind=E.fleet[l.vehicle][1],via=[],items=[];
   if(order.length<2||order.length>16)return fail('Vyber 2 až 16 zastávek.');
   const places=order.map(x=>G.place(typeof x==='number'?G.stop(t,x)?.pid:x));
@@ -138,7 +140,7 @@ globalThis.Linky=(()=>{
   check(Array.isArray(l.paths)&&l.paths.length===l.via.length-1&&l.paths.every(p=>Array.isArray(p)&&p.length<=2000));
   const r=route(s,l.via,l.paths);check(!r.error&&r.a===l.a&&r.b===l.b&&r.edges.join()===l.edges.join()&&suitable(s,r,l));
   Object.assign(l,r);Sizes.setup(l,r,Sizes.current(l));
-  check(Array.isArray(l.manifest)&&l.manifest.length<=256&&l.manifest.reduce((n,m)=>n+m.n,0)===l.load);
+  check(Array.isArray(l.manifest)&&l.manifest.length<=(l.mix?256*l.mix.length:256)&&l.manifest.reduce((n,m)=>n+m.n,0)===l.load);
   for(const {i,j,n,picked} of l.manifest)check(Number.isInteger(i)&&Number.isInteger(j)&&i!==j&&l.via[i]&&l.via[j]&&Number.isInteger(n)&&n>0&&(picked==null||Number.isFinite(picked)&&picked<=s.time));
   check(Array.isArray(l.segments)&&l.segments.length<l.via.length&&l.segments.every(n=>n==null||Number.isSafeInteger(n)&&n>=0)&&l.entries&&Object.values(l.entries).every(Number.isSafeInteger));
  }

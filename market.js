@@ -10,8 +10,8 @@ globalThis.Market=(()=>{
  const classic={...levels[1],sales:1,cost:1,tax:0,shock:0};
  const init=(difficulty=1,classic=false)=>({...Market.careerInit(),difficulty,classic,distress:0,lost:false,news:[],watch:[],auctions:[],bought:0,firms:[],retired:[],price:1,layer:false});
  const rules=s=>s.market.classic?classic:levels[s.market.difficulty];
- const interest=s=>Ceny.urok(Economy.year(s))*rules(s).rate*(1-s.market.rank/100);
- const shocks=['Hospodářská krize · tržby dopravy −25 %','Stávka · tržby dopravy −15 %','Dražší palivo · provoz vozidel +30 %'];
+ const interest=s=>Ceny.urok(Economy.year(s),Valky.pressure(s)+Cykly.risk(s)*.32)*rules(s).rate*(1-s.market.rank/100);
+ const shocks=['Hospodářská krize · tržby dopravy −25 %','Stávka · tržby dopravy −15 %','Dražší palivo · ceny energie +30 %'];
  function event(s){const n=rules(s).shock;return !n||s.month<n||s.month%n>=3?-1:(Math.floor(s.month/n)-1)%3}
  const sales=s=>rules(s).sales*([.75,.85,1.0][event(s)]??1),cost=s=>rules(s).cost*(event(s)===2?1.3:1);
  function report(s,text){s.market.news.unshift({month:s.month,text});s.market.news.length=Math.min(16,s.market.news.length)}

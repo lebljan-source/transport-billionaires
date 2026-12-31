@@ -55,10 +55,11 @@ globalThis.Workshop=(()=>{
    B(-.19,.071,-.145,.052,.15,.052,ivory);B(-.19,.148,-.145,.081,.039,.081,teal);B(-.19,.17,-.145,.09,.009,.09,red);
    B(-.19,.202,-.145,.004,.068,.004,ink);B(-.19,.233,-.145,.013,.012,.013,light);
   }else if(dock){
-   B(0,.01,-.151,.25,.02,.095,wood);B(0,.014,-.226,.095,.023,.14,wood);
-   for(const x of [-.11,0,.11])B(x,.012,-.11,.018,.062,.018,ink,0,0,'cyl');
-   B(-.084,.093,-.159,.012,.152,.012,brass);B(-.084,.163,-.113,.016,.014,.143,brass);
-   B(-.084,.121,-.055,.004,.08,.004,ink);
+   B(0,.01,0,.098,.02,.294,wood);
+   B(0,.01,.151,.25,.02,.095,wood);B(0,.014,.226,.095,.023,.14,wood);
+   for(const x of [-.11,0,.11])B(x,.012,.11,.018,.062,.018,ink,0,0,'cyl');
+   B(-.084,.093,.159,.012,.152,.012,brass);B(-.084,.163,.113,.016,.014,.143,brass);
+   B(-.084,.121,.055,.004,.08,.004,ink);
   }else{
    B(0,-.006,-.104,rail?.37:.157,.025,.085,'#c8af90');
    B(0,.008,-.069,rail?.36:.152,.004,.007,brass);
@@ -94,18 +95,23 @@ globalThis.Workshop=(()=>{
    B(-.093,-.011,0,.188,.021,.123,"#434e5b");B(0,.003,.095,.265,.013,.064,ivory);
    for(const x of [-.1,0,.1]){B(x,.032,.09,.008,.068,.008,teal);B(x,.065,.09,.093,.008,.059,a.color)}
   }
-  // Čekající, kufry, orientační pylon v barvě dopravce.
-  for(let i=0;i<8;i++){
-   const x=(i-3.5)*(rail?.032:.019),v=(air?-.12:dock?-.147:-.089)-(i%2)*.018,y=dock?.024:.013;
-   B(x,y+.012,v,.011,.022,.01,[ink,red,teal,brass][i%4]);B(x,y+.027,v,.011,.011,.011,"#eab681",0,0,"ball");
-   if(!(i%3))B(x+.011,y+.005,v,.009,.012,.008,wood);
+  const load=a.owner.lines.filter(l=>Linky.ids(l).includes(a.id)).reduce((n,l)=>n+2+Math.round(6*l.load/l.capacity),0);
+  const freight=Napojeni.cargo(a.owner,a),crowd=freight?2:Math.min(17,6+load);
+  B(0,-.004,z-.1,.37,.025,.146,"#9c9b8e");B(0,.011,z-.074,.37,.007,.044,"#eee3bb");
+  for(let i=0;i<crowd;i++){
+   const x=(Math.floor(i/2)-Math.floor(crowd/4))*.032,v=i%2?z-.07:-.067,y=dock?.024:.014;
+   for(const u of [-1,1])B(x+u*.005,y+.009,v,.007,.018,.009,ink);
+   B(x,y+.028,v,.019,.023,.014,[teal,red,brass,ivory,"#227ccd"][i%5]);B(x,y+.048,v,.017,.017,.017,"#ffca91",0,0,"ball");
+   if(!(i%3))B(x+.013,y+.009,v,.009,.017,.012,wood);
   }
   B(w*.58,.071,z,.005,.143,.005,steel);B(w*.58+.024,.128,z,.048,.03,.006,a.color);
-  B(0,-.004,z-.075,.27,.021,.08,"#787e79");
-  const start={x:a.x+Math.sin(ang)*(z-.07),z:a.z+Math.cos(ang)*(z-.07)};
-  const m=city.pop&&Plany.get(city);let end,len=1.5;
-  if(m)for(const r of m.roads){if(r.from>year||r.bridge)continue;const d=G.dist(start,r);if(d<len&&!World.wet(city,r.x,r.z)){len=d;end=r}}
-  if(end&&len>.012){const {part,finish}=kit(scene),mid=G.point(start,end,.5);part(mid.x,a.y-.011,mid.z,len+.025,.015,.045,modern?"#535f66":"#b89f78",yaw(start,end));finish()}
+  for(const side of [-1,1])Cesta.badge(B,Cesta.mark(a.owner),w*.58+.024,.128,z+.004*side,.026);
+  if(freight){B(.12,.019,z-.092,.115,.038,.071,steel);for(let i=0;i<3;i++)B(.083+i*.032,.057,z-.092,.029,.037,.034,wood)}
+  for(const bus of [false,true]){const x=bus?-.082:.072,v=z-.129,L=bus?.109:.066;
+   B(x,.027,v,L,.025,.039,bus?red:teal);B(x,.049,v,L-.023,.022,.037,ink);B(x,.062,v,L-.018,.006,.04,ivory);
+   if(freight)B(x+.011,.052,v,L-.031,.043,.041,brass);
+   for(const side of [-1,1])for(const u of [-1,1])B(x+u*L*.31,.018,v+side*.02,.021,.021,.007,ink,0,0,"ball");
+  }
   if(air&&a.owner===TB.game&&TB.game.port?.id===a.id){
    const ready=TB.game.port.ready;
    // Separate launch apron and lit service corridor behind the passenger terminal.
@@ -132,10 +138,10 @@ globalThis.Workshop=(()=>{
   }return pts;
  }
  function scenery(scene,plan){
-  const {part,finish}=kit(scene);for(const e of plan.edges)track(part,e);finish();
-  for(const a of plan.stops){const e=plan.edges.find(e=>e.owner===a.owner&&(e.a===a.id||e.b===a.id));
-   terminal(scene,a,a.dir!=null?(a.kind==='sea'?pi:pi/2)-a.dir*pi/4:a.kind==='sea'?pi/2:e?e.a===a.id?yaw(e.points[0],e.points[1]):yaw(e.points.at(-1),e.points.at(-2)):0)}
-  const moves=plan.runs.map(r=>makeVehicle(scene,r,kit));return time=>{for(const move of moves)move(time)};
+  const {part,finish}=kit(scene);for(const e of plan.edges)track(part,e);
+  for(const a of plan.stops){Prijezd(part,a);const e=plan.edges.find(e=>e.owner===a.owner&&(e.a===a.id||e.b===a.id));
+   terminal(scene,a,a.dir!=null?(a.kind==='sea'?pi:pi/2)-a.dir*pi/4:a.face!=null?pi/2-a.face*pi/4:a.kind==='sea'?pi/2:e?e.a===a.id?yaw(e.points[0],e.points[1]):yaw(e.points.at(-1),e.points.at(-2)):0)}
+  finish();const moves=plan.runs.map(r=>makeVehicle(scene,r,kit));return time=>{for(const move of moves)move(time)};
  }
  // Intercity paths are schematic great-circle arcs. Height scales with span.
  function atlas(scene,s,axes){

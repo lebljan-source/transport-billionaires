@@ -16,6 +16,18 @@ globalThis.makePress=function(api,{open,office,save,deals}){
   frame=null;
   if(archive){if(!s.press.archive.length)el(d,'p','Zatím nevyšlo žádné mimořádné vydání.');s.press.archive.forEach((v,i)=>button(d,`${v.month%12+1}/${1900+Math.floor(v.month/12)} · ${Transport.place(v.pid).name} · ${v.headline}`,'edition'+i,()=>show(v)).className='backIssue')}
   else{
+   if(!article||['Zakázky','Doprava'].includes(a.tag)){
+    const jobs=Zakazky.list(s).filter(j=>!j.declined||j.owner!==null),count=Zakazky.active(s,-1);
+    if(jobs.length){const board=el(d,'div','','jobs27');el(board,'strong',`Zakázky · přijaté ${count}/3`);
+     for(const [i,j] of jobs.entries()){
+      const r=el(board,'div'),left=el(r,'div'),reward=Zakazky.prize(j),price=n=>Ceny.castka(n,Economy.year(s));
+      el(left,'b',`${Transport.place(j.pid).name} · ${Zakazky.label(j)} · ${j.n.toLocaleString('cs-CZ')} / ${Zakazky.target(j).toLocaleString('cs-CZ')}${Demand.human(j.cargo)?'':' t'}`);
+      el(left,'small',`${j.state?'Platí stát · ':''}Odvézt do ${Zakazky.date(j)} · +${price(reward)} · pokuta ${price(reward/10)}`);
+      if(j.owner==null){const choices=el(r,'span','','choice32');const b=button(choices,'Přijmout','job27-'+i,()=>{if(Zakazky.take(s,j))save();show()});b.disabled=count>=3;if(j.state)button(choices,'Odmítnout','no32-'+i,()=>{if(Zakazky.decline(s,j))save();show()})}
+      else el(r,'strong',j.owner===-1?'Tvoje':Market.names[j.owner][0]);
+     }
+    }
+   }
    const main=el(d,'section');el(main,'strong',a.tag);el(main,'h2',a.headline);
    if(year>=1925&&api.local?.place===p&&year===Economy.year(s)){frame=el(main,'canvas');frame.width=784;frame.height=300;el(main,'small','Pohled do města · snímek ze hry')}
    el(main,'p',a.text);button(main,({'-1':'Vybrat linku',1:'Bilance',2:'Éry',5:'Otevřít sítě',6:'Karta firmy',7:'Bezpečnost a opravy'})[a.action]||'Do firmy','action20',()=>go(a));
@@ -28,7 +40,7 @@ globalThis.makePress=function(api,{open,office,save,deals}){
   frame.getContext('2d').drawImage(c,(c.width-w)/2,(c.height-h)/2,w,h,0,0,frame.width,frame.height);frame=null}
  function update(){Press.focus.set(s,api.local?.place);const a=s.press.archive[0];
   if(source!==s.press){source=s.press;seen=a;n.hidden=true}
-  if(a!==seen){seen=a;if(a&&s.press.frequency&&(s.press.frequency===2||a.action===7||a.action===6||a.tag.startsWith('Technika')||a.tag==='Historie')){
+  if(a!==seen){seen=a;if(a&&s.press.frequency&&(s.press.frequency===2||a.action===7||a.action===6||a.tag.startsWith('Technika')||a.tag==='Doprava'||a.tag==='Hospodářství'||a.tag==='Historie'||a.tag==='Provoz')){
     n.textContent=Press.title(Transport.place(a.pid))+'   /   '+a.headline;n.onclick=()=>show(a);n.hidden=false;until=performance.now()+14000;
   }}if(!n.hidden&&performance.now()>until)n.hidden=true;
  }

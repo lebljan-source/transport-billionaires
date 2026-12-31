@@ -17,3 +17,4 @@
 .panel24 .node24 b,.panel24 .bar24 select{flex:1}.panel24 .node24 b{color:#93f3d9}.panel24 .node24 button{min-width:44px;padding:6px}
 .panel24 small{color:#b4cad8;display:block;margin:6px 0;font-size:14px}.panel24 input[type=checkbox]{width:22px;height:22px;vertical-align:middle;accent-color:var(--mint)}
 @media(max-width:540px){.panel24 section,.panel24 header{padding:10px 12px}.panel24 .node24{font-size:13px;gap:3px}.panel24 button{padding:8px}.panel24 .bar24 select{flex-basis:100%}#dispatch article .row{flex-wrap:wrap}}
+select[id^="pick31-"]{display:block;width:100%;max-width:100%;min-width:0;min-height:44px;margin:6px 0;text-overflow:ellipsis}

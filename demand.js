@@ -1,5 +1,6 @@
 'use strict';
 // TB-17. Všechna pásma a sazby jsou herní odhad, ne jízdní řády ani archivní ceníky.
+if(typeof module!=='undefined'&&module.exports)require('./obsluha');
 globalThis.Demand=(()=>{
  const E=Economy,level={sales:1,cost:1}; // Realita, společné místo pro TB-19
  const bands=[ // rok, místní cesty/os./rok, silnice, kolej, voda, vzduch; stálé Kč/oskm
@@ -41,9 +42,20 @@ globalThis.Demand=(()=>{
   if(!m)maps.set(s,m=new Map());let v=m.get(p.id);
   if(!v||v.key!==key)m.set(p.id,v={key,data:cells(s,p)});return v.data;
  }
- function area(s,a,r=radius(s,a.kind),ignore){
+ function area(s,a,r,ignore){
+  const team=r==null?Napojeni.group(s,a):[a];r??=Math.max(...team.map(b=>radius(s,b.kind)));
   const p=Transport.place(a.pid);let home=0,job=0,goal=0;
-  for(const c of grid(s,p))if((!ignore||c.asset!==ignore)&&(c.x-a.x)**2+(c.z-a.z)**2<=r*r){home+=c.home;job+=c.job;goal+=c.goal}
+  for(const c of grid(s,p)){
+   if(ignore&&c.asset===ignore)continue;
+   let weight=0;
+   for(const b of team){const d2=(c.x-b.x)**2+(c.z-b.z)**2,reach=team.length===1?r:radius(s,b.kind);
+    if(d2>reach**2)continue;
+    // Větší spád letiště přesahuje mapu. Delší cesta k odbavení odradí část lidí.
+    weight=Math.max(weight,b.kind==="air"?1/(1+Math.max(0,Math.sqrt(d2)-1.5)*.14):1);
+    if(weight===1)break;
+   }
+   home+=weight*c.home;job+=weight*c.job;goal+=weight*c.goal;
+  }
   return {r,home:Math.round(home),job:Math.round(job),goal:Math.round(goal)};
  }
  const human=c=>c===Transport.people||c===Transport.mail;
@@ -54,7 +66,7 @@ globalThis.Demand=(()=>{
   if(p.pop&&Farms.cargo.includes(c))return Farms.options(s,a,b).includes(c);
   const ramp=t=>Math.hypot(t.x,t.z)<=radius(s,'ramp');
   if(c==='zboží'){
-   if(!s.assets.some(x=>Realty.producer(x)&&Realty.ready(s,x)&&Realty.near(x,a,.95)))return false;
+   if(!s.assets.some(x=>Realty.producer(x)&&Realty.ready(s,x)&&Napojeni.group(s,a).some(t=>Realty.near(x,t,.95))))return false;
   }else if(!ramp(a)||(p.kind==="přístav"?c!=="kontejnery":p.kind!==c))return false;
   if(!q.pop)return ramp(b)&&(G.recipes[c]===q.kind||q.kind==='přístav'&&(G.products.includes(c)||c==="kontejnery"));
   return (G.products.includes(c)||c==='zboží'||c==='kontejnery')&&area(s,b,radius(s,'ramp')).home>0;
@@ -68,7 +80,7 @@ globalThis.Demand=(()=>{
   const seats=air&&speed>=600?4:goods&&f==='train'?11:far&&f==='train'?3:1;
   const trips=216/(l.base+1.6)/(goods?2:1),batch=Math.max(1,Math.round(runs*seats/trips));
   const unit=rate*(goods?(kind==='rail'?.42:kind==='sea'?.25:1.55):l.cargo===Transport.mail?1.18:1);
-  const price=unit*km*(l.tariff??1),supply=batch*trips*l.capacity*freq;
+  const price=Cykly.route(s,l,true)*unit*km*(l.tariff??1),supply=batch*trips*l.capacity*freq;
   return {air,f,goods,far,km,hours,freq,batch,price,supply,unit};
  }
  function running(s,l){const v=service(s,l),x=Sizes.current(l),wear=Math.min(3,E.age(s,l)*Market.rules(s).wear/x.life);
@@ -77,35 +89,36 @@ globalThis.Demand=(()=>{
   const scale=x.size==='M'?1:x.size==='S'?1.13:.86;
   const refuel=1+.012*Math.min(12,Math.ceil(v.km/x.range)-1);
   const risk=1+wear*(100-x.reliability)*.001;
-  return Math.ceil(Market.cost(s)*(Math.max(72,v.unit*v.km*v.supply*ratio*scale*refuel*risk)/12)*(1+.12*wear*wear)*(E.year(s)>=2070&&v.f==="ship"?.65:1));
+  return Math.ceil(Market.rules(s).cost*Obsluha.fuel(s,l).mult*(Math.max(72,v.unit*v.km*v.supply*ratio*scale*refuel*risk)/12)*(1+.12*wear*wear)*(E.year(s)>=2070&&v.f==="ship"?.65:1));
  }
  function overlap(s,a,b){if(a.pid!==b.pid)return 0;return Math.max(0,1-Math.max(0,Transport.dist(a,b)-.25)/(radius(s,a.kind)+radius(s,b.kind)))}
  function pair(s,l){
   const G=Transport,a=G.stop(s,l.a),b=G.stop(s,l.b),A=area(s,a),B=area(s,b),v=service(s,l);
   let peers=0,feeds=0;
-  for(const m of s.lines)if(m!==l&&m.id!==l.id&&!m.transfer&&m.cargo===l.cargo){const c=G.stop(s,m.a),d=G.stop(s,m.b);
+  for(const m of s.lines)if(m!==l&&m.id!==l.id&&!m.transfer&&Smes.serves(m,l.cargo)){const c=G.stop(s,m.a),d=G.stop(s,m.b);
    const match=m.via?Market.match(s,l,s,m):Math.max(overlap(s,a,c)*overlap(s,b,d),overlap(s,a,d)*overlap(s,b,c));
    if(match)peers+=match*Math.min(2,Math.sqrt(m.speed/l.speed));
-   else if([m.a,m.b].some(id=>id===l.a||id===l.b))feeds++;
+   else if((m.via||[m.a,m.b]).some(id=>[a,b].some(t=>Napojeni.group(s,t).some(u=>u.id===id))))feeds++;
   }
   const ends=(x,y)=>Math.sqrt(x.home*(y.job*1.8+y.goal*1.4));
   const market=(ends(A,B)+ends(B,A))/2;
   const purpose=v.far?(v.air?'turistika a obchod':'mezi městy'):'bydlení, práce a služby';
   const rate=v.air?(l.speed<200?.07:.54):v.far?14:band(s)[1]*.19;
   const reach=v.air?9500:v.far?380:3.6;
-  const other=Market.share(s,l)*Market.slots(s,l)*(v.far&&!v.air&&v.km>500&&E.year(s)>=1952?.7:1);
+  const other=Market.capture(s,l)*Market.slots(s,l)*(v.far&&!v.air&&v.km>500&&E.year(s)>=1952?.7:1);
   const comfort=(l.comfort??1)*(1-.05*Math.min(3,E.age(s,l)/Sizes.current(l).life));
-  const interest=market*rate*other*comfort*Math.min(1.15,Math.pow(v.freq,.72))*(1+.12*Math.min(2,feeds)*.55)*Math.pow(.68,l.transfers||0)
+  const quality=Obsluha.factor(s,l.dir===-1?b.id:a.id,l.cargo);
+  const interest=quality*market*rate*other*comfort*Math.min(1.15,Math.pow(v.freq,.72))*(1+.12*Math.min(2,feeds)*.55)*Math.pow(.68,l.transfers||0)
    /((1+v.km/reach)*(1+v.hours/(v.air?22:v.far?5:.28))*(l.tariff??1)**1.35);
-  const raw=interest/v.supply,loss=Math.max(0,raw-1)*v.supply;
+  const raw=Valky.demand(s,l)*Cykly.route(s,l)*interest/v.supply,loss=Math.max(0,raw-1)*v.supply;
   const load=Safety.demand(s,l)*Math.min(1,raw)*(v.air?.87:v.f==='tram'?.68:v.far?.78:1)/(1+peers);
-  return {...v,A,B,peers,purpose,interest,loss,load,reason:!market?'chybí zdroj nebo cíl':peers?'souběžné spoje':v.freq<.8?'řídké spoje':loss?'plná kapacita, část lidí odchází':'velikost trhu, čas a cena'};
+  return {...v,A,B,peers,feeds,purpose,interest,loss,load,reason:!market?'chybí zdroj nebo cíl':peers?'souběžné spoje':v.freq<.8?'řídké spoje':loss?'plná kapacita, část lidí odchází':'velikost trhu, čas a cena'};
  }
  function board(s,l){const d=pair(s,l),n=l.capacity*d.load+(l.fraction||0);l.fraction=n-Math.floor(n);return Math.floor(n)}
  function receipt(s,l,n){const v=service(s,l),farm=v.goods&&Farms.cargo.includes(l.cargo)&&Transport.place(Transport.stop(s,l.a).pid).pop;
   if(farm){const weight=Farms.tonnes(n)+(l.tonnesRest||0),count=Math.floor(weight);l.tonnesRest=weight-count;
-   const sum=(l.fareRest||0)+Farms.tonnes(n)*Math.max(v.price,1)*Market.sales(s),paid=Math.floor(sum);l.fareRest=sum-paid;return {count,paid}}
-  const count=Math.round(n*v.batch*v.freq);return {count,paid:Math.round(count*v.price*Market.sales(s))}}
+   const sum=(l.fareRest||0)+Farms.tonnes(n)*Math.max(v.price,1)*Market.sales(s)*Valky.demand(s,l)*Cykly.route(s,l),paid=Math.floor(sum);l.fareRest=sum-paid;return {count,paid}}
+  const count=Math.round(n*v.batch*v.freq);return {count,paid:Math.round(count*v.price*Market.sales(s)*(v.goods?Valky.demand(s,l)*Cykly.route(s,l):1))}}
  // Kopie zachová totožnost konců existující cesty. Nezasahuje do historie stavby.
  function forecast(state,proposal,order){
   const G=Transport,{s,r}=structuredClone({s:state,r:proposal});
@@ -127,7 +140,8 @@ globalThis.Demand=(()=>{
   if(!order)return {zones,count:0,paid:0,cost:12*ends.reduce((n,x)=>n+fixed(s,x),0)};
   const old=order.replace&&s.lines.find(x=>x.id===order.replace);
   if(order.upgrade)G.expand(s,order.vehicle,order.a,order.b,order.size,order.cars,old||undefined);
-  const l=old?G.replace(s,old,order.size,order.cars):G.launch(s,order.vehicle,order.a,order.b,order.cargo,order.size,order.cars);if(l.error)return null;
+  const l=old?G.replace(s,old,order.size,order.cars,order.vehicle):G.launch(s,order.vehicle,order.a,order.b,order.cargo,order.size,order.cars);if(l.error)return null;
+  if(order.mix&&!Smes.assign(s,l,order.mix))return null;
   const initial={spent:l.spent,income:l.income,volume:l.volume||0};
   for(const key of ['frequency','tariff'])if(order[key])l[key]=order[key];
   const monthly=running(s,l),d=pair(s,l);

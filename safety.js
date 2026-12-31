@@ -3,7 +3,7 @@
 globalThis.Safety=(()=>{
  const init=()=>({accidents:true,maintenance:1,vehicles:false,property:false,liability:false,resilient:false,reputation:100,next:1,cases:[],effects:{}});
  const severity=s=>[.22,.65,.85,1][s.market.difficulty],rate=s=>[.09,.55,.82,1][s.market.difficulty];
- const names={quake:'Zemětřesení',flood:'Povodeň',wind:'Vichřice',snow:'Sněhová kalamita',dry:'Sucho',crop:'Neúroda',rail:'Srážka vlaků',bus:'Srážka autobusů',road:'Srážka aut',cross:'Nehoda na přejezdu',derail:'Vykolejení',air:'Letecké neštěstí',sea:'Ztroskotání lodi'};
+ const names={war:'Poškození infrastruktury',quake:'Zemětřesení',flood:'Povodeň',wind:'Vichřice',snow:'Sněhová kalamita',dry:'Sucho',crop:'Neúroda',rail:'Srážka vlaků',bus:'Srážka autobusů',road:'Srážka aut',cross:'Nehoda na přejezdu',derail:'Vykolejení',air:'Letecké neštěstí',sea:'Ztroskotání lodi'};
  const seismic=new Set('Tokio|Ōsaka|Nagoya|Kóbe|Sendai|Jokohama|Kjóto|San Francisco|Los Angeles|San Diego|Seattle|Vancouver|Anchorage|Wellington|Christchurch|Jakarta|Manila|Tchaj-pej|Istanbul|Izmir|Athény|Lisabon|Neapol|Santiago|Lima|Quito|Bogotá|Mexico City|Ciudad de México|Teherán|Káthmándú|Port-au-Prince|Bukurešť|Reykjavík|Alžír'.split('|'));
  function hazards(p,month){const m=(month+(p.lat<0?6:0))%12,lat=Math.abs(p.lat),a=['wind'];
   if(seismic.has(Chronicle.key(p)))a.push('quake');
@@ -25,13 +25,13 @@ globalThis.Safety=(()=>{
   }return false;
  }
  function peers(s,l){return s.lines.filter(x=>x!==l&&(l.edges.some(id=>x.edges.includes(id))||[l.a,l.b].some(id=>id===x.a||id===x.b)))}
- const blocked=(s,l)=>!!(l.damage||s.safety?.cases.length&&(l.via?.some(id=>Transport.stop(s,id)?.damage)||Transport.stop(s,l.a)?.damage||Transport.stop(s,l.b)?.damage||s.edges.some(e=>e.damage&&l.edges.includes(e.id))));
+ const blocked=(s,l)=>!!(l.damage||Valky.restriction(s,l)||s.safety?.cases.length&&(l.via?.some(id=>Transport.stop(s,id)?.damage)||Transport.stop(s,l.a)?.damage||Transport.stop(s,l.b)?.damage||s.edges.some(e=>e.damage&&l.edges.includes(e.id))));
  function risk(s,l){const a=s.safety;if(!a.accidents||blocked(s,l))return 0;
   const v=Sizes.current(l),age=Economy.age(s,l)/v.life,year=Economy.year(s),id=pid(s,l),weather=a.effects[id]?.until>s.month;
   const era=year<1930?1.65:year<1960?1.25:year<1990?.8:year<2020?.5:.32;
   const kind=Economy.family[l.vehicle],factor=kind==='plane'?(year<1950?1.75:year<1980?.55:.09):kind==='ship'?.65:kind==='train'?.75:1;
   const crowd=peers(s,l).reduce((n,x)=>n+(x.frequency??1),0);
-  return Math.min(.09,.00019*rate(s)*factor*era*(1+Math.min(12,age*age*2))*(1+(100-v.reliability)*.048)*[2.2,1,.43][a.maintenance]*(1+.48*crowd)*(l.frequency??1)*(l.signals?.48:1)*(1-.45*Telecom.signal(s,id))*(crossing(s,l)?2.4:1)*(weather?2.3:1));
+  return Math.min(.09,.00019*rate(s)*factor*era*(1+Math.min(12,age*age*2))*(1+(100-v.reliability)*.048)*[2.2,1,.43][a.maintenance]*(1+(kind==='train'?.3:.48)*crowd+.18*Kapacita.delay(s,l))*(l.frequency??1)*(l.signals?.48:1)*(1-.45*Telecom.signal(s,id))*(crossing(s,l)?2.4:1)*(weather?2.3:1));
  }
  function type(s,l){const v=Economy.family[l.vehicle];if(v==='plane')return 'air';if(v==='ship')return 'sea';if(crossing(s,l)&&roll(s,l.id,16)<.6)return 'cross';
   if(v==='train'||v==='tram')return peers(s,l).length&&roll(s,l.id,19)<.7?'rail':'derail';return v==='bus'&&peers(s,l).some(x=>Economy.family[x.vehicle]==='bus')?'bus':'road'}
@@ -39,21 +39,25 @@ globalThis.Safety=(()=>{
  function demand(s,l){if(!s.safety)return 1;if(blocked(s,l))return 0;return (l.fear>s.month?.54:1)*(.5+s.safety.reputation/200)*Math.min(impact(s,pid(s,l)),impact(s,Transport.stop(s,l.b).pid))}
  function claim(s,id,k,objects,vehicle,liability,loss){const a=s.safety,num=a.next++,month=s.month;
   let building=0;for(const o of objects){o.damage=num;if(!o.vehicle)building+=Math.max(120,Math.round((o.cost||Transport.stopTypes[o.kind]?.[1]||2400)*.14*severity(s)*(a.resilient?.38:1)))}
-  const refund=(price,insured)=>insured?Math.floor(price*.8):0;
+  const refund=(price,insured)=>insured?Math.floor(price*(k==='war'?.25:.8)):0;
   const compensation=liability-refund(liability,a.liability),cover=refund(vehicle,a.vehicles)+refund(building,a.property);
   if(compensation)Economy.book(s,'run',compensation);
   const c={num,pid:id,k,month,due:vehicle+building-cover,cover:cover+liability-compensation,compensation,loss};
   if(c.due)a.cases.push(c);Transport.settle(s);
-  const text=liability?`Provoz je zastaven. Na místě zasahují záchranné složky. Dopravce poskytuje pomoc a hradí odškodné. ${loss?'Vozidlo nelze opravit.':'Vozidlo potřebuje opravu.'}`:`Oblast hlásí výpadky a dočasný pokles poptávky.${c.due?' Poškozený majetek čeká na opravu.':''} Úroda může být nižší.`;
+  const text=k==='war'?'V oblasti je poškozená stavba. Pojištění kryje nejvýše čtvrtinu opravy.':liability?`Provoz je zastaven. Na místě zasahují záchranné složky. Dopravce poskytuje pomoc a hradí odškodné. ${loss?'Vozidlo nelze opravit.':'Vozidlo potřebuje opravu.'}`:`Oblast hlásí výpadky a dočasný pokles poptávky.${c.due?' Poškozený majetek čeká na opravu.':''} Úroda může být nižší.`;
   const story={month,pid:id,headline:names[k],text,tag:'Herní událost · tvůj holding',action:7};Press.publish(s,story);
   return c;
  }
  function crash(s,l,k=type(s,l)){
   const a=s.safety;if(!a.accidents||!s.lines.includes(l)||blocked(s,l))return false;
   const id=pid(s,l),e=s.edges.find(x=>l.edges.includes(x.id)),price=Sizes.current(l).price,loss=s.market.difficulty!==0;
-  l.wreck=loss;l.load=0;if(l.manifest)l.manifest=[];l.fear=s.month+1+Math.ceil(12*severity(s));a.reputation=Math.max(0,a.reputation-Math.ceil(35*severity(s)));
+  l.wreck=loss;l.load=0;Smes.clear(l);if(l.manifest)l.manifest=[];l.fear=s.month+1+Math.ceil(12*severity(s));a.reputation=Math.max(0,a.reputation-Math.ceil(35*severity(s)));
   const list=[l];if(e)list.push(e);else list.push(Transport.stop(s,l.a));
   return claim(s,id,k,list,loss?price:Math.ceil(.09*price),Math.ceil((1000+.18*price)*severity(s)),loss);
+ }
+ function warDamage(s,o){if(o.damage||!s.safety.accidents)return false;
+  const id=[o.pid,o.to].find(id=>Valky.live(Valky.at(s,id)));
+  return id?claim(s,id,'war',[o],0,0,false):false;
  }
  function disaster(s,p,k){const a=s.safety;if(!hazards(p,s.month).includes(k)||impact(s,p.id)<1)return false;
   const crop=['dry','crop'].includes(k),affected=o=>!o.damage&&(o.pid===p.id||o.to===p.id);
@@ -72,7 +76,7 @@ globalThis.Safety=(()=>{
  }
  function close(s){const a=s.safety,bot=s.market.bot!=null;
   if(bot)for(const c of [...a.cases])repair(s,c);
-  a.reputation=Math.min(100,a.reputation+2);for(const [id,v] of Object.entries(a.effects))if(v.until<=s.month)delete a.effects[id];
+  a.reputation=Math.min(100,a.reputation+2+(Reklama.active(s)?Math.ceil(8*Reklama.strength(s.ad)):0));for(const [id,v] of Object.entries(a.effects))if(v.until<=s.month)delete a.effects[id];
   const n=premium(s);if(n)Economy.book(s,'run',n);
   if(!s.stops.length&&!s.assets.length&&!s.holding.links.length)return;
   if(roll(s,0,4)<.0012*rate(s)){
@@ -86,7 +90,7 @@ globalThis.Safety=(()=>{
   const ids=new Set();for(const c of a.cases){check(dict(c)&&int(c.num,a.next-1)&&c.num>0&&!ids.has(c.num)&&Transport.place(c.pid)&&Object.hasOwn(names,c.k)&&int(c.month,s.month)&&int(c.due)&&c.due>0&&int(c.cover)&&int(c.compensation)&&typeof c.loss==='boolean');ids.add(c.num)}
   for(const [id,v] of Object.entries(a.effects))check(Transport.place(id)&&int(v.until,s.month+9)&&typeof v.scale==='number'&&v.scale>=0&&v.scale<=1&&typeof v.crop==='boolean');
   for(const o of [...s.lines,...s.stops,...s.edges,...s.assets,...s.holding.links])if(o.damage!=null)check(ids.has(o.damage));
-  for(const l of s.lines){for(const k of ['signals','separated','wreck'])check(l[k]===undefined||typeof l[k]==='boolean');check(!l.wreck||l.damage);if(l.fear!=null)check(int(l.fear,s.month+13))}
+  for(const l of s.lines){for(const k of ['signals','separated','wreck'])check(l[k]===undefined||typeof l[k]==='boolean');check(!l.wreck||l.damage);for(const k of ['draftUntil','deliveryUntil'])if(l[k]!==undefined)check(int(l[k],s.month+3));if(l.fear!=null)check(int(l.fear,s.month+13))}
  }
- return {init,validate,close,rate,risk,impact,effect,demand,hazards,crossing,blocked,crash,disaster,repair,premium,names};
+ return {init,validate,close,warDamage,roll,rate,risk,impact,effect,demand,hazards,crossing,blocked,crash,disaster,repair,premium,names};
 })();

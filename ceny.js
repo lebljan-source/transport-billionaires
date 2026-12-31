@@ -18,7 +18,7 @@ globalThis.Ceny=(()=>{
  const inflace=y=>y===1900?index(1901)-1:index(y)/index(y-1)-1;
  // Jistina je chráněná indexem stejně jako účet. Jen část inflačního tlaku
  // nad 2 % se proto promítá také do měsíční marže banky (max. +0,2 bodu).
- const urok=y=>.005+Math.min(.002,Math.max(0,inflace(y)-.02)/100);
+ const urok=(y,tlak=0)=>.005+tlak/100+Math.min(.002,Math.max(0,inflace(y)-.02)/100);
  const nominal=(n,y)=>Math.round(n*(hladiny[y-1900]??index(y)));
  const fmt=new Intl.NumberFormat('cs-CZ',{maximumFractionDigits:2});
  function kc(n){

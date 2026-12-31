@@ -1,6 +1,6 @@
 'use strict';
-globalThis.modernVehicle=function({id,kind,B,C,wheels,offset,kit,root,moving}){
- const navy='#193346',snow='#ecf7ef',aqua='#08ab9b',gold='#ff9f31',red='#ed5837',glow='#fff9b1',pi=Math.PI;
+globalThis.modernVehicle=function({color,id,kind,B,C,wheels,offset,kit,root,moving}){
+ const navy='#193346',snow='#ecf7ef',aqua=color||'#08ab9b',gold='#ff9f31',red=color||'#ed5837',glow='#fff9b1',pi=Math.PI;
  const ball=(x,y,z,w,h,d,c)=>B(x,y,z,w,h,d,c,0,0,'ball');
  if(id==='drone'){
   B(0,37,0,49,21,35,gold);B(0,53,0,53,11,38,navy);

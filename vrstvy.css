@@ -1,0 +1,10 @@
+#overlay29{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#layers29[aria-pressed=true]{color:#10262d;background:var(--mint)}
+#menu29{width:min(360px,92vw);padding:18px;border-radius:20px;border:1px solid #79e7cf55;background:#0b2335;color:white}
+#menu29::backdrop{background:#03132188}#menu29 button{margin:3px 0;width:100%;min-height:44px;background:#1a3b51}
+#key29:not([hidden]){display:grid;position:fixed;pointer-events:none;bottom:calc(88px + var(--edge));left:50%;transform:translateX(-50%);padding:9px 16px;gap:4px;white-space:nowrap;font-size:12px;background:#061d2eef;border-radius:14px;text-align:center}
+#key29 i{background:linear-gradient(to right,#ff826e,#ffd978,#5ff8cd);height:5px;border-radius:8px}
+#desk #plot29{inset:auto}#goal29[hidden],#key29[hidden]{display:none!important}
+@media(max-width:750px){#companyBar #coverage,#companyBar #demandMap{display:none}#key29:not([hidden]){bottom:calc(130px + var(--edge))}}
+@media(min-width:751px) and (max-width:1050px){#goal29:not([hidden]){top:calc(var(--edge) + 165px)}}
+body:has(#key29:not([hidden])) #newsFlash:not([hidden]){bottom:calc(167px + var(--edge));max-width:min(38vw,460px)}@media(max-width:850px){body:has(#key29:not([hidden])) #newsFlash:not([hidden]){bottom:calc(213px + var(--edge));max-width:85vw}}

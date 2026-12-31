@@ -72,23 +72,24 @@ globalThis.Teleso=(()=>{
   }
   for(const b of Cesta.firmy(s))for(const l of b.lines){
    const [a,z]=Market.ends(b,l),h=Cesta.host(b,l);
-   if(!l.external&&!h){if(a.pid===p.id)runs.push({l,points:l.points});continue}
+   if(!l.external&&!h){if(a.pid===p.id)runs.push({owner:b,color:Cesta.barva(b),mark:Cesta.mark(b),l,points:l.points});continue}
    if(!l.edges.length){const via=l.via||[l.a,l.b],marks=l.marks||[0,1];
     for(let i=1;i<via.length;i++){const u=G.stop(b,via[i-1]),v=G.stop(b,via[i]);if(u.pid!==p.id&&v.pid!==p.id)continue;
      const reverse=v.pid===p.id,points=Workshop.approach(reverse?v:u,reverse?u:v);
      const progress=()=>{const t=(l.t-marks[i-1])/(marks[i]-marks[i-1]);return (reverse?1-t:t)*3};
-     runs.push({l,points,reverse,progress});
+     runs.push({owner:b,color:Cesta.barva(b),mark:Cesta.mark(b),l,points,reverse,progress});
     }continue}
    for(const {e,forward,start,total} of useky(b,l))for(const points of parts.get(e)||[]){
     const from=points[0].f??0,to=points.at(-1).f??1;
     const progress=()=>{const f=(l.t*total-start)/e.km;return ((forward?f:1-f)-from)/(to-from)};
-    runs.push({l,points,reverse:!forward,progress});
+    runs.push({owner:b,color:Cesta.barva(b),mark:Cesta.mark(b),l,points,reverse:!forward,progress});
    }
   }
   // Index krátkých částí pro tisíce dotazů při rozmísťování domů a stromů.
   const cells=new Map();for(const e of edges)for(const v of e.points){const k=Math.floor(v.x*2)*4096+Math.floor(v.z*2);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(v)}
   function clear(x,z,r=.05){
    if(assets.some(a=>Realty.covers(a,x,z,r))||stops.some(a=>Math.hypot(a.x-x,a.z-z)<r+(a.kind==='air'?.46:.28)))return true;
+   if(stops.some(a=>a.access&&G.segment({x,z},Napojeni.front(a),a.access)<r+.066))return true;
    for(let i=Math.floor((x-r-.09)*2);i<=Math.floor((x+r+.09)*2);i++)for(let j=Math.floor((z-r-.09)*2);j<=Math.floor((z+r+.09)*2);j++){
     const list=cells.get(i*4096+j);if(list&&list.some(v=>Math.hypot(x-v.x,z-v.z)<r+.084))return true;
    }return false;

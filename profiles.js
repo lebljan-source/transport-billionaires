@@ -21,12 +21,17 @@ globalThis.Profiles=(()=>{
   if(!Object.hasOwn(s,"press"))s.press=Press.init();
   if(!s.market){s.market=Market.init(1,true);s.racing=false;for(const b of [s.book,s.annual,...s.past,...s.years])b.tax=0}
   s.koleje23??=false;check(typeof s.koleje23==="boolean");
-  s.depot??=[];s.plots24??=[];
+  s.towns??={};s.industry??={};s.ad??=null;s.depot??=[];s.plots24??=[];
   check(format==='TB-1'&&s&&Object.keys(G.create()).every(k=>Object.hasOwn(s,k)));
   const int=(n,max=1e15)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
+  check(s.hra33===undefined||typeof s.hra33==='boolean');
+  check(s.narok33===undefined||int(s.narok33)&&s.month>=576&&s.month<1092);
   const list=(a,n)=>Array.isArray(a)&&a.length<=n;
   const dict=x=>!!x&&Object.getPrototypeOf(x)===Object.prototype;
   const city=id=>!!G.place(id)?.pop;
+  check(Array.isArray(s.edges)&&s.edges.every(e=>e.double==null||e.kind==='rail'&&typeof e.double==='boolean'));
+  Vyvoj.validate(s,check,int);Scenare.validate(s,check,int);check(s.market.auto29==null||Obnova.ages.includes(s.market.auto29));
+  check(dict(s.towns)&&Object.entries(s.towns).every(([id,r])=>!bot&&city(id)&&dict(r)&&int(r.start,s.month)&&r.start+36<=E.END&&int(r.count,3)&&r.count>0&&int(r.gain)&&r.gain>0&&int(r.prior)&&r.gain+r.prior<=2*G.place(id).pop));
   const ledger=x=>dict(x)&&Object.keys(E.init().book).every(k=>Number.isSafeInteger(x[k]));
   const cargo=["kontejnery",G.people,G.mail,"zboží",...Object.keys(G.recipes),...G.products,...Farms.cargo];
   const bin=x=>dict(x)&&Object.entries(x).every(([k,n])=>cargo.includes(k)&&Number.isFinite(n)&&n>=0);
@@ -38,7 +43,7 @@ globalThis.Profiles=(()=>{
   for(const x of [s.service,s.growth])check(dict(x)&&Object.entries(x).every(([k,n])=>city(k)&&int(n)));
   check(bin(s.delivered)&&dict(s.stocks)&&Object.entries(s.stocks).every(([k,x])=>(G.place(k)||/^t\d+$/.test(k))&&bin(x)));
   check(typeof s.racing==='boolean'&&list(s.rivals,2)&&s.rivals.length===2&&s.rivals.every(r=>int(r.cash)&&list(r.hubs,16)&&r.hubs.every(city)));
-  check(!s.last||int(s.last.value)&&cargo.includes(s.last.cargo)&&int(s.last.n)&&Number.isFinite(s.last.time));
+  check(!s.last||int(s.last.value)&&int(s.last.total??0)&&cargo.includes(s.last.cargo)&&int(s.last.n)&&Number.isFinite(s.last.time));
   check(list(s.stops,2000)&&list(s.edges,2000)&&list(s.lines,500));
   check(list(s.assets,500));
   for(const a of [...s.stops,...s.edges,...s.lines,...(s.port?[s.port]:[])]){
@@ -59,14 +64,14 @@ globalThis.Profiles=(()=>{
   const ids=new Set(),track=new Map();let total=0;
   for(const x of [...s.stops,...s.edges,...s.lines]){check(int(x.id,s.next-1)&&x.id&&!ids.has(x.id));ids.add(x.id)}
   for(const a of s.stops){check(G.place(a.pid)&&Object.hasOwn(G.stopTypes,a.kind)&&Number.isFinite(a.x)&&Number.isFinite(a.z)&&Math.hypot(a.x,a.z)<6);
-   check(a.dir===undefined||int(a.dir,7));a.y=a.kind==='sea'?0:World.height(G.place(a.pid),a.x,a.z)+.017}
+   check(a.dir===undefined||int(a.dir*4,31));a.y=a.kind==='sea'?0:World.height(G.place(a.pid),a.x,a.z)+.017}
   if(s.port!==null){const r=s.port,a=G.stop(s,r.id);check(a?.kind==='air'&&city(r.pid)&&a.pid===r.pid&&typeof r.ready==='boolean'&&list(r.regions,6)&&r.regions.every(x=>typeof x==='string')&&int(r.ocel)&&int(r.palivo)&&int(r.cestující))}
   for(const e of s.edges){const a=G.stop(s,e.a),b=G.stop(s,e.b);if(e.remote){check(e.lane==null||Number.isFinite(e.lane)&&Math.abs(e.lane)<2);if(s.market.bot!=null)e.lane??=.18*(1+s.market.bot);
     check(a&&b&&a.pid===e.pid&&a.pid!==b.pid&&a.kind===e.kind&&b.kind===e.kind&&['road','rail'].includes(e.kind)&&(e.mode===e.kind||e.mode==='fast'&&e.kind==='rail'));
     check(list(e.nodes,4096)&&e.nodes.length>=2&&e.nodes.every(v=>Number.isFinite(v.lat)&&Math.abs(v.lat)<=89.99&&Number.isFinite(v.lon)&&Math.abs(v.lon)<=180));
     check(World.distance(e.nodes[0],G.place(a.pid))<.001&&World.distance(e.nodes.at(-1),G.place(b.pid))<.001);
     for(let i=1;i<e.nodes.length;i++){total+=1+Math.ceil(World.distance(e.nodes[i-1],e.nodes[i])/5);check(total<500000)}
-    const m=e.historic&&e.nodes.length===2?Cesta.spoj(a,b,true):Corridor.measure(e.nodes,e.mode);check(m&&m.km>0);Object.assign(e,m,{points:e.nodes});track.set(e.id,e);continue;
+    const m=e.historic&&e.nodes.length===2?Cesta.spoj(a,b,true):e.aligned?Poloha.remote(e,a,b):Corridor.measure(e.nodes,e.mode);check(m&&m.km>0);Object.assign(e,m,{points:e.nodes});track.set(e.id,e);continue;
    }
    check(a&&b&&a.pid===e.pid&&b.pid===e.pid&&['road','rail'].includes(e.kind)&&e.kind===a.kind&&a.kind===b.kind&&G.dist(a,b)>=.22);
    Object.assign(e,G.profile(G.place(e.pid),a,b,e.kind));track.set(e.id,e)}
@@ -78,10 +83,13 @@ globalThis.Profiles=(()=>{
    for(const k of ["fraction","tonnesRest","fareRest"])if(l[k]!=null)check(Number.isFinite(l[k])&&l[k]>=0&&l[k]<1);
    check([undefined,1,.8,1.25].includes(l.tariff)&&[undefined,1,.5].includes(l.frequency));
    delete l.comfort;delete l.transfers;
+   check((l.full===undefined||typeof l.full==='boolean'&&(!l.full||!!l.mix||!Demand.human(l.cargo)))&&(l.held===undefined||int(l.held,100000)));
    if(l.spoiled!=null)check(int(l.spoiled));
    const x=Sizes.current(l);check(x&&x.year<=E.year(s));
+   check(int(l.seats29??0)&&int(l.used29??0,l.seats29??0));
    check(int(l.born,s.month)&&int(l.spent)&&int(l.trips)&&int(l.income)&&int(l.load,x.capacity)&&[1,-1].includes(l.dir));
    check(Number.isFinite(l.wait)&&l.wait>=0&&l.wait<=1.6&&Number.isFinite(l.t)&&l.t>=0&&l.t<=1);
+   Smes.validate(s,l,x,check,int,cargo);
    if(l.via){Linky.restore(s,l,check);l.duration*=1+Math.min(1.5,Math.max(0,E.age(s,l)*Market.rules(s).wear/x.life-1)*.5);continue}
    const path=l.edges.map(id=>track.get(id));check(path.every(Boolean)&&new Set(path).size===path.length);
    for(const e of path){total+=e.points.length;check(total<500000)}
@@ -90,9 +98,10 @@ globalThis.Profiles=(()=>{
    if(l.pass)check(dict(l.pass)&&(l.pass.owner===-1||int(l.pass.owner,5))&&int(l.pass.edge));
    l.duration=l.base*(1+Math.min(1.5,Math.max(0,E.age(s,l)*Market.rules(s).wear/x.life-1)*.5));
   }
-  Safety.validate(s,check,int,list,dict);
-  Press.validate(s,check,int,list);
-  Holding.validate(s,check,int,list,dict);Telecom.validate(s,check,int);
+  Safety.validate(s,check,int,list,dict);Reklama.validate(s,check,int,list,dict);
+  Press.validate(s,check,int,list);Obsluha.validatePlants(s,check,int,dict);
+  Holding.validate(s,check,int,list,dict);
+  check((s.holding.color===undefined||Cesta.colors.includes(s.holding.color))&&(s.holding.mark===undefined||int(s.holding.mark,2)));Telecom.validate(s,check,int);
   check(list(m.firms,bot?0:Market.rules(s).count)&&list(m.retired,6));
   check(bot?int(m.bot,5)&&!s.racing:m.bot==null);
   const ids19=[...m.retired];m.firms=m.firms.map(x=>{
@@ -105,7 +114,7 @@ globalThis.Profiles=(()=>{
   Depo.validate(s,ids,check,int,list,cargo);
   Market.validateDeals(s,check,int,list,x=>decode(encode(x),true),bot);
   Market.validateCareer(s,check,int,list);
-  Market.bind(s);if(!bot&&!s.koleje23)Cesta.oddel(s);s.koleje23=true;return s;
+  Market.bind(s);if(!bot&&!s.koleje23)Cesta.oddel(s);s.koleje23=true;Napojeni.migrate(s);return s;
  }
  function store(storage){
   const key=i=>{check(Number.isInteger(i)&&names[i]);return prefix+i};

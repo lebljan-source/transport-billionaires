@@ -2,7 +2,14 @@
 // Majitel je určen příslušností ke grafu, nikoli číslem stanice (to je jen místní).
 if(typeof module!=='undefined'&&module.exports){require('./data/terrain');require('./corridor')}
 globalThis.Cesta=(()=>{
- const firmy=s=>[s,...Market.others(s)],barva=s=>Market.names[s.market.bot]?.[1]||'#35e5b3';
+ const firmy=s=>[s,...Market.others(s)],barva=s=>Market.names[s.market.bot]?.[1]||s.holding.color||'#35e5b3';
+ const colors=['#35e5b3','#e32d45','#2677ed','#ff941f','#a449e9','#ffdd29'],marks=['◆','✚','▮▮'];
+ const mark=s=>s.market.bot??s.holding.mark??0;
+ function paint(s,color,m){if(!colors.includes(color)||!marks.includes(m)||s.market.bot!=null||s.market.lost)return false;
+  s.holding.color=color;s.holding.mark=marks.indexOf(m);s.version++;return true}
+ // Stejné tři značky ve 3D z kvádrů, ve stejné dávce jako karoserie.
+ function badge(B,m,x,y,z,w){const stroke=(a,b,u=0,r=0)=>B(x+w*u,y,z,w*a,w*b,w*.1,'#fffced',0,r);
+  if(m%3===0)stroke(.64,.64,0,Math.PI/4);else if(m%3===1){stroke(.9,.28);stroke(.28,.9)}else{stroke(.23,.82,-.21);stroke(.23,.82,.21)}}
  const rev=s=>firmy(s).map(b=>`${b.market.bot}:${Transport.revision(b)}`).join('/');
  function krizeni(s,e){
   const orient=(a,b,c)=>(b.x-a.x)*(c.z-a.z)-(c.x-a.x)*(b.z-a.z);
@@ -72,5 +79,5 @@ globalThis.Cesta=(()=>{
  function plat(b,l){const h=host(b,l);if(!h)return 0;
   const n=Math.ceil(h.e.km*3);Economy.book(b,'run',n);Economy.book(h.t,'rent',n);l.spent+=n;return n;
  }
- return {firmy,barva,rev,oddel,krizeni,spoj,dopln,shoda,najem,host,plat};
+ return {colors,marks,paint,mark,badge,firmy,barva,rev,oddel,krizeni,spoj,dopln,shoda,najem,host,plat};
 })();

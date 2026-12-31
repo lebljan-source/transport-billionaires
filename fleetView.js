@@ -3,7 +3,7 @@
 globalThis.fleetView=(()=>{
  let renderer,last;
  return (id,list,cargo)=>{
-  const T=THREE,img=document.getElementById('fleet18'),key=id+':'+cargo+':'+list.map(x=>x.size+x.cars).join();if(last===key)return;
+  const T=THREE,img=document.getElementById('fleet18'),color=Cesta.barva(TB.game),mark=Cesta.mark(TB.game),key=color+mark+id+':'+cargo+':'+list.map(x=>x.size+x.cars).join();if(last===key)return;
   renderer??=new T.WebGLRenderer({antialias:true,alpha:true});
   const W=1560,H=232,n=list.length,slot=W*.79/n;
   renderer.setSize(W,H,false);renderer.setClearColor(0,0);renderer.clear();renderer.setScissorTest(true);
@@ -15,7 +15,7 @@ globalThis.fleetView=(()=>{
   for(const [i,x] of list.entries()){
    const group=new T.Group();scene.add(group);group.userData.surfaces={material:()=>new T.MeshStandardMaterial({roughness:.48,metalness:.1})};
    const l={vehicle:id,size:x.size,cars:x.cars,cargo,t:.5,dir:1,load:1,wait:0};
-   makeVehicle(group,{l,points:[{x:-1,y:0,z:0},{x:1,y:0,z:0}]},Workshop.kit)(.3);
+   makeVehicle(group,{color,mark,l,points:[{x:-1,y:0,z:0},{x:1,y:0,z:0}]},Workshop.kit)(.3);
    group.traverse(o=>{if(o.isInstancedMesh&&o.instanceColor){const a=o.instanceColor.array;for(let j=0;j<a.length;j+=3)a[j]%=2;o.instanceColor.needsUpdate=true}});
    const center=rail?-.081*x.cars:x.size==='L'&&(f==='tram'||f==='bus'&&id!=='bus')?-.077:0;
    const height=f==='plane'&&id==='blimp'?.119:f==='ship'?.063:.054;

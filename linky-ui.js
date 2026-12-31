@@ -38,6 +38,15 @@ globalThis.makeLinky24=function(s,refresh,swap){
  }
  function park(list){const p=open('Stáhnout z provozu');for(const l of list)msg(p,`${l.id} · ${D.name(l)} · ${place(D.where(s,l))} · ${cash(D.fee(l))} za měsíc`);
   note(p,'Linka skončí, trať zůstane. Nedokončená jízda se neproplatí.');confirm(p,()=>done(D.store(s,list),fleet),'Do depa')}
+ function picker(parent,l,r,picks,refresh,keep=false){
+  const el=select(parent,[],'pick31-'+l.id);el.setAttribute('aria-label','Typ a velikost vozu '+l.id);
+  if(keep)el.add(new Option('Ponechat · '+D.name(l)+' · '+l.capacity+' míst',''));
+  for(const x of Obnova.offer(s,l,r)){
+   const o=new Option(`${x.name} · ${Sizes.words[x.size]} · ${x.capacity} míst · ${cash(x.price)}${x.reason?' · '+x.reason:x.recommended?' · doporučeno':''}`,Obnova.key(x));
+   o.disabled=!!x.reason;el.add(o);
+  }
+  el.value=picks.get(l.id)||'';el.onchange=()=>{picks.set(l.id,el.value);refresh()};return el;
+ }
  function move(list){const p=open('Přesunout · '+list.map(l=>l.id).join(', '),fleet),k=D.kind(list[0]);
   const routes=s.lines.filter(l=>D.kind(l)===k&&!list.includes(l));
   const route=select(bar(p),[['','Nová linka po hotové trase'],...routes.map(l=>[l.id,line(l)])],'line24');
@@ -46,13 +55,35 @@ globalThis.makeLinky24=function(s,refresh,swap){
    const via=l?L.ids(l):[+from.value,+to.value];payload.replaceChildren();
    const opts=l?[l.cargo]:G.options(G.stop(s,via[0]),G.stop(s,via[1]),list[0].vehicle,s);
    const cargo=select(payload,opts.map(x=>[x,x]),'cargo24');if(opts.includes(list[0].cargo))cargo.value=list[0].cargo;
-   function render(){info.replaceChildren();const q=D.quote(s,list,via,cargo.value);if(q.error)return msg(info,q.error);
+   const picks=new Map();function render(){info.replaceChildren();const r=L.route(s,via);
+    if(!r.error)for(const v of list)picker(info,{...v,cargo:cargo.value||v.cargo},r,picks,render,true);
+    const q=D.quote(s,list,via,cargo.value,picks);if(q.error)return msg(info,q.error);
     for(const v of q.moves)msg(info,`Vůz ${v.l.id} · ${v.ship?'lodí':'po síti'} · ${Math.round(v.km)} km · ${v.months} měs. · ${cash(v.price)}`);
-    note(info,'Z dostupných vozidel vzniknou samostatné spoje. Původní jízdy končí hned.');confirm(info,()=>done(D.move(s,list,via,cargo.value),fleet),'Přesunout za '+cash(q.cost))}
-   cargo.onchange=render;render()}
+    note(info,'Z dostupných vozidel vzniknou samostatné spoje. Původní jízdy končí hned.');confirm(info,()=>done(D.move(s,list,via,cargo.value,picks),fleet),'Přesunout za '+cash(q.cost))}
+   cargo.onchange=()=>{picks.clear();render()};render()}
   route.onchange=from.onchange=to.onchange=update;update();
  }
- function fleet(){const p=open('Vozový park'),selected=new Set(),r=bar(p),bulk=btn(r,'Přesunout vybrané',()=>move([...selected]),'bulk24'),store=btn(r,'Do depa',()=>park([...selected]));
+ function renewal(){const picks=new Map(),p=open('Obnova vozidel',fleet),r=bar(p);put(r,'span','Starší než');
+  const age=select(r,Obnova.ages.map(y=>[y,y+' let']),'age29'),auto=btn(r,'',()=>{on=!on;draw()},'auto29'),box=put(p,'div');let on=!!s.market.auto29;age.value=s.market.auto29||10;
+  function draw(){const y=+age.value,q=Obnova.quote(s,y,null,picks);box.replaceChildren();auto.textContent='Automaticky: '+(on?'ano':'ne');
+   msg(box,`${q.items.length} vozidel · nákup ${cash(q.price)} − prodej ${cash(q.sale)} = ${cash(q.net)}`);
+   note(box,`Nejnovější vhodný typ stejné velikosti, jinak nový kus. Oprava či přesun: ${q.skip}. Automat při uzávěrce nechá rezervu ${cash(10000)}.`);
+   const can=q.items.length&&Holding.allowed(s,'transit',Math.max(0,q.net));if(q.items.length&&!can)msg(box,'Na celou výměnu teď nestačí peníze.');
+   confirm(box,()=>{s.market.auto29=on?y:null;if(can)Obnova.buy(s,y,null,picks);s.version++;done({},fleet)},can?'Potvrdit výměnu a nastavení':'Uložit nastavení');
+   for(const {l,x} of q.items){const entry=card(box);put(entry,'div',`#${l.id} · ${E.age(s,l)} let · ${D.name(l)}`);
+    picker(entry,l,l,picks,draw).value=Obnova.key(x)}
+  }age.onchange=draw;draw();
+ }
+ function fleet(){const p=open('Vozový park'),selected=new Set(),r=bar(p),bulk=btn(r,'Přesunout vybrané',()=>move([...selected]),'bulk24'),renew=btn(r,'Obnovit staré',renewal,'renew29'),store=btn(r,'Do depa',()=>park([...selected]));
+  const hubs=s.stops.filter(a=>Market.capacity(a)&&Napojeni.hub(s,a));
+  if(hubs.length){const list=put(p,'details');put(list,'summary','Uzly firmy · '+hubs.length);
+   note(list,'Přestupy a svoz fungují jako u ostatních stanic. Rozšíření zdvojnásobí odbavení této stanice, nikoli vozidla.');
+   for(const a of hubs){const box=card(list),cap=Market.capacity(a);put(box,'b',place(a)+' · '+Napojeni.name(s,a)+' · kapacita '+cap);
+    if(!a.expanded)btn(box,'Rozšířit na '+cap*2+' · '+cash(Sizes.requirements[a.kind][1]),()=>{
+     const q=open('Rozšíření · '+place(a),fleet);msg(q,Sizes.requirements[a.kind][0]+' · '+cash(Sizes.requirements[a.kind][1]));confirm(q,()=>done(G.enlarge(s,a),fleet));
+    },'hub26-'+a.id);
+   }
+  }
   bulk.disabled=store.disabled=true;note(p,'Zaškrtni více vozů pro společný přesun. V depu stárnou čtyřikrát pomaleji.');
   if(!D.all(s).length)msg(p,'Zatím nemáš žádné vozy.');
   for(const l of D.all(s)){
@@ -61,6 +92,13 @@ globalThis.makeLinky24=function(s,refresh,swap){
    put(box,'div',l.transfer?`${l.transfer.ship?'Lodí':'Přesun'} · ${l.transfer.via.map(i=>station(i)).join(' → ')} · zbývá ${l.transfer.until-s.month} měs.`:l.park?`${D.name(l)} · ${place(l.park)} · ${cash(D.fee(l))}/měs.`:line(l),'route24');
    note(box,`Stáří ${E.age(s,l)} let · zisk za provoz ${cash(l.income-l.spent)}`);
    if(c.disabled)continue;const actions=bar(box);btn(actions,'Přesunout',()=>move([l]),'move24-'+l.id);
+   btn(actions,'Vyměnit',()=>{
+    if(!l.park){panel.close();swap(l);return}
+    const pane=open('Výměna v depu',fleet),picks=new Map(),sum=put(pane,'div');
+    const draw=()=>{sum.replaceChildren();const q=Obnova.quote(s,0,l,picks);if(!q.items.length)return;
+     msg(sum,`Po výkupu: ${cash(q.net)}`);confirm(sum,()=>done(Obnova.buy(s,0,l,picks)?{}:{error:'Na výměnu chybí peníze.'},fleet),'Potvrdit výměnu')};
+    const el=picker(pane,l,l,picks,draw);el.value=Obnova.key(Sizes.current(l));el.onchange();
+   },'swap31-'+l.id);
    if(!l.park)btn(actions,'Do depa',()=>park([l]),'park24-'+l.id);
    btn(actions,'Prodat',()=>{const p=open('Prodej vozu '+l.id,fleet);msg(p,`${G.fleet[l.vehicle][0]} · dostaneš ${cash(E.prodej(s,l))}. ${l.park?'':'Linka skončí.'}`);confirm(p,()=>done(D.sell(s,l),fleet))});
   }
@@ -68,6 +106,10 @@ globalThis.makeLinky24=function(s,refresh,swap){
  function sell(x){const p=open('Trať a stavby'),objects=[...s.edges,...s.stops];
   if(objects.length){const el=select(bar(p),objects.map(a=>[a.id,(a.idle?'Odstaveno · ':'')+title(a)]),'asset24');if(x)el.value=x.id;
    const row=bar(p),result=put(p,'div');function choose(){const a=objects.find(v=>v.id===+el.value);row.replaceChildren();result.replaceChildren();
+    if(a.a&&a.kind==='rail'){const {n,cap,extra,price}=Kapacita.info(s,a);
+     msg(result,`Automatické zabezpečení · ${a.double?2:1} × kolej · trať unese ${cap} ${cap===1?'vlak':cap<5?'vlaky':'vlaků'}. V provozu: ${n}. ${extra?'Vlaky čekají!':''}`);
+     if(!a.double&&!a.idle&&!a.damage)btn(row,'Druhá kolej · '+cash(price),()=>{result.replaceChildren();msg(result,`Zvýšit kapacitu na ${2*cap} za ${cash(price)}?`);confirm(result,()=>done(Kapacita.double(s,a)?{}:{error:'Nedostatek peněz.'},()=>sell(a)))},'double29');
+    }
     const offer=(mode,buyer)=>{result.replaceChildren();review(result,s,a,mode,buyer)};
     for(const b of s.market.firms)btn(row,'Nabídnout: '+b.holding.name,()=>offer('offer',b),'offer24-'+b.market.bot);
     btn(row,'Dražba na trhu',()=>offer('market'),'auction24');btn(row,'Rozebrat na šrot',()=>offer('scrap'),'scrap24');btn(row,a.idle?'Obnovit':'Bez provozu',()=>offer(a.idle?'open':'idle'),'idle24')}
@@ -84,7 +126,7 @@ globalThis.makeLinky24=function(s,refresh,swap){
   if(q.plots?.length)text+='\nPůda zůstane tobě. Prodej ji zvlášť.';
   msg(p,text);note(p,'Krok zpět je dostupný před dalším pohybem času.');confirm(p,()=>done(O.transact(t,x,mode,buyer)),buy?'Koupit':'Potvrdit');
  }
- function nav(p){const r=put(p,'div',null,'nav24');btn(r,'Vozový park',fleet,'fleet24');btn(r,'Prodat trať',()=>sell(),'sale24');
+ function nav(p){const r=put(p,'div',null,'nav24');btn(r,'Vozový park',fleet,'fleet24');btn(r,'Trať a stavby',()=>sell(),'sale24');
   for(const [t,f,redo] of [['Zpět',G.undo,false],['Znovu',G.redo,true]]){const q=G.preview(s,redo);if(!q.error)btn(r,t+' · '+q.name,()=>done(f(s)),redo?'redo24':'undo24')}
   btn(r,'Jak na to',()=>{const b=open('Linky · nápověda');for(const t of ['Prodloužit: vyber město a kam ho vložit. Šipkami měň pořadí, křížkem vynech zastávku. Koleje zůstanou. Vůz obsluhuje i mezilehlé cíle.','Po šesti ztrátových měsících zkus menší vůz nebo jiné zastávky. Ve Vozovém parku můžeš dát vůz do depa a vybrat novou trasu. Nejdřív ji postav. Přes moře a mezi oddělenými sítěmi platíš i loď.','Prodat trať: porovnej nabídku kupce, dražbu, šrot a odstavení. Samostatně lze zpeněžit půdu. Tady také najdeš trasy soupeřů. Před potvrzením zkontroluj dotčené linky.','Ceny jsou v korunách aktuálního roku, v závorce v cenách roku 1900. Oběh je v sekundách při základní rychlosti. Zpět použij hned, než pustíš čas.'])msg(b,t)});
  }

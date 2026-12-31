@@ -1,7 +1,7 @@
 'use strict';
 // Hand-built vintage miniatures in metres; local track and terrain use kilometres.
-globalThis.makeVehicle=function(scene,{l,points,reverse,progress},kit){
- const T=THREE,pi=Math.PI,G=Transport,kind=Economy.family[l.vehicle],ink='#172634',coal='#232426',gold='#ecb045',rim='#b68245',white='#ffefc9',red='#c63524',glass='#244757',blue='#116271',glow='#fff9b1';
+globalThis.makeVehicle=function(scene,{l,points,reverse,progress,color,mark=0},kit){
+ const T=THREE,pi=Math.PI,G=Transport,kind=Economy.family[l.vehicle],ink='#172634',coal='#232426',gold='#ecb045',rim='#b68245',white='#ffefc9',red=color||'#c63524',glass='#244757',blue=color||'#116271',glow='#fff9b1';
  const train=kind==='train',tram=kind==='tram',plane=kind==='plane',ship=kind==='ship',truck=kind==='truck',rail=train||tram;
  const units=[],moving=[],large=l.size==='L',small=l.size==='S';
  const coupled=large&&(tram||kind==='bus'&&l.vehicle!=='bus');
@@ -27,7 +27,7 @@ globalThis.makeVehicle=function(scene,{l,points,reverse,progress},kit){
    B(52,18,0,94,10,46,ink);B(66,40,0,47,37,48,red);B(69,58,0,43,20,45,glass);B(65,70,0,48,6,51,white);
    B(-35,45,0,139,47,49,blue);B(-35,69,0,140,4,50,white);B(-35,21,0,143,6,48,ink);
    for(const s of [-1,1]){B(-35,36,25*s,139,4,2,gold);for(let i=-5;i<=5;i++)B(-35+i*12,49,25*s,2,34,2,glass);B(90,30,s*14,3,7,9,glow)}wheels([-86,-60,18,70],12);
-  }else if(!['bus','truck','lorry','train','tram','plane','ship'].includes(l.vehicle))modernVehicle({id:l.vehicle,kind,B,C,wheels,offset,kit,root,moving});
+  }else if(!['bus','truck','lorry','train','tram','plane','ship'].includes(l.vehicle))modernVehicle({color,id:l.vehicle,kind,B,C,wheels,offset,kit,root,moving});
   else if(offset){
    if([G.people,G.mail].includes(l.cargo))coach(153,8,blue);
    else{B(0,20,0,141,12,51,ink);B(0,34,0,140,26,48,'#a24928');for(let i=-3;i<=3;i++)B(i*21,35,0,3,29,51,ink);wheels([-50,50],11);
@@ -87,6 +87,10 @@ globalThis.makeVehicle=function(scene,{l,points,reverse,progress},kit){
   if(large&&l.vehicle==='jet')for(const s of [-1,1]){C(-33,26,s*109,19,38,blue,pi/2);B(-49,49,s*122,14,18,3,gold)}
   if(large&&l.vehicle==='ship')for(const s of [-1,1]){B(-29,78,s*30,116,7,5,white);for(let j=-6;j<=1;j++)B(j*13,71,s*30,2,12,2,rim)}
   if(coupled&&!offset)for(let i=0;i<5;i++)B(-72-i*4,40,0,3,49,43,i%2?ink:'#566370');
+  if(color){
+   const [x,y,z,w]=plane?[-74,66,5,20]:ship?[50,21,39,26]:truck?[40,30,27,17]:[-29,30,29,17];
+   for(const side of [-1,1]){B(x,y,side*z,w*1.35,w,3,color);Cesta.badge(B,mark,x,y,side*(z+2),w*.84)}
+  }
   finish();
   // The key shadow is baked. Moving machines instead carry a small contact shadow.
   root.traverse(o=>{if(o.isMesh)o.castShadow=false});

@@ -8,32 +8,35 @@ globalThis.Depo=(()=>{
  function park(s,l){
   const {pid,x,z,id}=where(s,l),v={...l,park:{pid,x,z,id},load:0,edges:[],points:[],fee:0};
   for(const k of ['pass','marks','paths','via','manifest','picked','segments','entries','transfer','loss','lastNet'])delete v[k];
-  s.lines.splice(s.lines.indexOf(l),1);(s.depot??=[]).push(v);
+  Smes.clear(v);s.lines.splice(s.lines.indexOf(l),1);(s.depot??=[]).push(v);
  }
- function store(s,list){if(!list.length||new Set(list).size!==list.length||list.some(l=>l.damage||!s.lines.includes(l)))return fail('Vyber provozuschopné vozy.');
+ function store(s,list){if(!list.length||new Set(list).size!==list.length||list.some(l=>Valky.held(s,l)||l.damage||!s.lines.includes(l)))return fail('Vyber provozuschopné vozy.');
   L.change(s,'Do depa',0,()=>list.forEach(l=>park(s,l)));return {count:list.length};
  }
- function sell(s,l){if(!all(s).includes(l)||l.damage||l.transfer)return fail('Vůz není k dispozici.');
+ function sell(s,l){if(!all(s).includes(l)||Valky.held(s,l)||l.damage||l.transfer)return fail('Vůz není k dispozici.');
   const n=E.prodej(s,l);L.change(s,'Prodej vozu',-n,()=>{const a=l.park?s.depot:s.lines;a.splice(a.indexOf(l),1);E.book(s,'resale',n)});return {price:n};
  }
- function quote(s,list,via,cargo){
-  if(!list.length||new Set(list).size!==list.length||list.some(l=>!all(s).includes(l)||l.damage||l.transfer))return fail('Vyber provozuschopné vozy.');
+ function quote(s,list,via,cargo,picks){
+  if(!list.length||new Set(list).size!==list.length||list.some(l=>!all(s).includes(l)||Valky.held(s,l)||l.damage||l.transfer))return fail('Vyber provozuschopné vozy.');
   const r=L.route(s,via);if(r.error)return r;const to=G.stop(s,r.a),p=G.place(to.pid),moves=[];let cost=0;
-  for(const l of list){const v={...l,cargo:cargo||l.cargo};
+  for(const l of list){const v={...l,cargo:cargo||l.cargo},key=picks?.get(l.id),x=key&&Obnova.choice(s,v,key,r);
+   if(key&&!x)return fail('Tato výměna není dostupná.');
+   if(x){v.vehicle=x.id;v.size=x.size;v.cars=x.cars}if(l.mix&&!Smes.serves(l,v.cargo))return fail('Nejdřív uprav rozdělení nákladu.');
    if(!L.suitable(s,r,v))return fail('Neslučitelný druh, trakce, náklad nebo délka vozu č. '+l.id+'.');
    const from=where(s,l),q=G.place(from.pid),start=G.stop(s,from.id),link=start&&start.pid===from.pid?start===to?{km:0}:G.route({edges:s.edges},start,to):null;
    const ship=E.region(p)!==E.region(q)||!link||!!link.error||!!link.fee;
    const km=ship?p===q?G.dist(from,to):World.distance(p,q):link.km;
    const months=1+Math.floor(km/500)+(ship?2:0),price=Math.ceil(Sizes.current(l).price*Math.min(.45,.02+km*.000025+(ship?.12:0)));
-   cost+=price;moves.push({l,price,ship,months,km,cargo:v.cargo,via:[...via]});
+   const credit=x?E.prodej(s,l):0;cost+=price+(x?x.price-credit:0);moves.push({l,x,credit,price,ship,months,km,cargo:v.cargo,via:[...via]});
   }
   if(!Holding.allowed(s,'transit',cost))return fail('Chybí peníze na přepravu.');return {cost,moves};
  }
- function move(s,list,via,cargo){const q=quote(s,list,via,cargo);if(q.error)return q;
+ function move(s,list,via,cargo,picks){const q=quote(s,list,via,cargo,picks);if(q.error)return q;
   L.change(s,'Přesun vozidel',q.cost,()=>{
-   for(const {l,months,ship,cargo,via} of q.moves){if(!l.park)park(s,l);
-    const i=s.depot.findIndex(v=>v.id===l.id);s.depot[i]={...s.depot[i],cargo,transfer:{until:s.month+months,ship,via}}}
-   Holding.debit(s,'transit',q.cost);E.book(s,'investment',q.cost);
+   let sale=0;for(const {l,months,ship,cargo,via,x,credit} of q.moves){if(!l.park)park(s,l);
+    const i=s.depot.findIndex(v=>v.id===l.id);s.depot[i]={...s.depot[i],cargo,transfer:{until:s.month+months,ship,via}};
+    if(x){sale+=credit;Obnova.install(s,s.depot[i],x)}}
+   Holding.debit(s,'transit',Math.max(0,q.cost));if(sale)E.book(s,'resale',sale);E.book(s,'investment',q.cost+sale);
   });return q;
  }
  function close(s){
@@ -50,7 +53,7 @@ globalThis.Depo=(()=>{
    check(x&&x.year<=E.year(s)&&a&&G.place(a.pid)&&Number.isFinite(a.x)&&Number.isFinite(a.z)&&int(a.id)&&cargo.includes(v.cargo)&&!v.damage&&!v.wreck);
    check(v.id&&int(v.id,s.next-1)&&!ids.has(v.id)&&int(v.born,s.month)&&int(v.built,s.month)&&int(v.income)&&int(v.spent)&&int(v.trips));ids.add(v.id);
    v.points=[];check([undefined,1,.8,1.25].includes(v.tariff)&&[undefined,1,.5].includes(v.frequency)&&v.base>0&&Number.isFinite(v.duration)&&v.duration>=v.base);
-   if(v.transfer){const t=v.transfer;check(int(t.until,s.month+50)&&t.until>s.month&&list(t.via,16)&&t.via.every(i=>int(i))&&typeof t.ship==='boolean')}
+   Smes.validate(s,v,x,check,int,cargo);if(v.transfer){const t=v.transfer;check(int(t.until,s.month+50)&&t.until>s.month&&list(t.via,16)&&t.via.every(i=>int(i))&&typeof t.ship==='boolean')}
   }
  }
  return {all,kind,name,fee,where,park,store,sell,quote,move,close,validate};

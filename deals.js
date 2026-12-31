@@ -38,9 +38,9 @@ Object.assign(Market,(()=>{
   const fee=full?Math.ceil(4000+Math.max(assets,base)*14*buyer.market.bought/100):0;
   const cost=(bid?bid+500:ask)+fee,after=buyer.cash+cash-cost,credit=buyer.debt+debt;
   const valid=auction?lots(b).includes(key):s.market.firms.includes(b)&&(full||sectors(b).includes(key));
-  const reason=!valid||s.market.lost||buyer===b||s.month>=Economy.END?'Nabídka už neplatí.':b.safety.cases.length?'Počkej na opravu škod.':
+  const reason=Dejiny.state(b)?'Státní podnik nelze koupit.':[...part.assets,...part.stops].some(a=>Dejiny.blocked(buyer,a))?'Převod v uzavřeném oboru není možný.':!valid||s.market.lost||buyer===b||s.month>=Economy.END?'Nabídka už neplatí.':b.safety.cases.length?'Počkej na opravu škod.':
    buyer.lines.length+(buyer.depot?.length||0)+part.lines.length+part.depot.length>500?'Vozový park je plný.':
-   credit>M.rules(buyer).limit?'Dluh překročí strop úvěru.':Holding.free(buyer)<cost+Math.max(0,-cash)?'Chybí volná hotovost. Uvolni rozpočet nebo si půjč.':
+   debt>0&&credit>Cykly.limit(buyer)?'Dluh překročí strop úvěru.':Holding.free(buyer)<cost+Math.max(0,-cash)?'Chybí volná hotovost. Uvolni rozpočet nebo si půjč.':
    ['stops','edges','lines','assets'].some(k=>buyer[k].length+part[k].length>(['lines','assets'].includes(k)?500:2000))||buyer.holding.links.length+part.links.length>500?'Příliš velká síť.':
    part.port&&buyer.port||part.links.some(a=>Telecom.sat(a)&&buyer.holding.links.some(x=>x.kind===a.kind))||part.assets.some(a=>Telecom.node(a)&&buyer.assets.some(x=>Telecom.node(x)&&Telecom.key(a)===Telecom.key(x)))?'Konflikt sítí nebo kosmodromů.':'';
   return {ok:!reason,reason,part,key,full,auction,cash,debt,assets,base,ask,fee,cost,after,credit,bid,rival};

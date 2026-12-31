@@ -10,7 +10,7 @@ globalThis.makePlanner=function(api,project,hint,complete){
  function clear(){$('moveNote').textContent='';for(const el of document.querySelectorAll('.routePin'))el.classList.remove('routePin');via=[];draft=null;adding=false;orient=0;key='';panel.hidden=true;ghost.replaceChildren();document.body.classList.remove('quoting')}
  function cancel(){clear();hint('Návrh zrušen bez placení.')}
  function accept(){
-  if(!draft)return;const {r,erase,space,version}=draft;
+  if(!draft||draft.invalid)return;const {r,erase,space,version}=draft;
   if(version!==G.revision(s)||r.asset&&r.month!==s.month){clear();return hint('Síť se změnila. Vyber místo znovu.')}
   if(s.cash<r.cost)return price();
   for(const a of r.stops)delete a.suggested;
@@ -24,9 +24,13 @@ globalThis.makePlanner=function(api,project,hint,complete){
    a.suggested=(Math.round(Math.atan2(b.x-a.x,a.z-b.z)*4/Math.PI)+8)%8;
   }
   draft={r,version:G.revision(s),...data};key='';orient=0;adding=false;
-  if(!r.asset&&!r.link&&$('instant').checked&&s.cash>=r.cost&&data.touch===false)return accept();
-  $('moveNote').textContent='';panel.hidden=false;document.body.classList.add('quoting');$('costDetail').open=false;price();placePanel();panel.scrollTop=0;
-  hint(r.link?'Zkontroluj cenu a potvrď objednávku.':r.asset&&Land.lot(r.asset)?'Zkontroluj výměru a cenu.':r.asset?"Otoč průčelí tlačítkem R nebo šipkou a potvrď cenu.":via.length?'Klepnutím na plánek posuneš stanici. Zelená tečka je stanice, bílá střed města.':r.stops.length?'Táhni za značku. Otoč tlačítkem nebo klávesou R.':'Potvrď cenu nebo návrh zruš.');
+  if(!r.asset&&!r.link&&!data.erase&&!data.space){for(const [i,t] of r.stops.entries()){
+   const issue=r.repairDraft?r.error:Napojeni.collision(s,G.place(t.pid),{...t,dir:t.dir??t.suggested??0});
+   if(issue){draft.invalid=t;draft.reason=issue;orient=i;break}
+  }}
+  if(!r.stops.length&&!r.asset&&!r.link&&$('instant').checked&&s.cash>=r.cost&&data.touch===false)return accept();
+  $('moveNote').textContent=draft.reason||'';panel.hidden=false;document.body.classList.add('quoting');$('costDetail').open=false;price();placePanel();panel.scrollTop=0;
+  hint(r.link?'Zkontroluj cenu a potvrď objednávku.':r.asset&&Land.lot(r.asset)?'Zkontroluj výměru a cenu.':r.asset?"Otoč průčelí tlačítkem R nebo šipkou a potvrď cenu.":via.length?'Táhni středem stanice nebo otáčej za žlutý bod. Klepnutí nabídne další místo.':r.stops.length?'Táhni za značku. Otoč tlačítkem nebo klávesou R.':'Potvrď cenu nebo návrh zruš.');
  }
  // Uvolni vybrané místo bez změny měřítka nebo polohy kamery.
  function placePanel(){
@@ -50,7 +54,26 @@ globalThis.makePlanner=function(api,project,hint,complete){
    ctx.strokeStyle="#ffffff68";ctx.lineWidth=.016;ctx.stroke();
    ctx.fillStyle="#fff";ctx.fillRect(-.06,-.06,.12,.12);ctx.beginPath();ctx.arc(a.x,a.z,6/k,0,Math.PI*2);ctx.fillStyle="#56ffcf";ctx.fill();ctx.strokeStyle="#072332";ctx.lineWidth=3/k;ctx.stroke();
    b.id="posun23-"+i;b.dataset.x=a.x;b.dataset.z=a.z;b.append(c,p.name+(a.id?" • stojí":" ↻"));b.disabled=!!a.id;b.title="Posunout stanici • bílý střed města, sever nahoře";
-   b.onclick=()=>{volba[p.id]=(volba[p.id]||0)+1;propose(via,true)};skica.append(b);
+   const d=a.dir??2,tip=G.exit({...a,dir:d},23/k),err=draft.invalid?.pid===a.pid;
+   const road=a.access,door=Napojeni.front(a);
+   if(road){ctx.beginPath();ctx.moveTo(a.x,a.z);ctx.lineTo(door.x,door.z);ctx.lineTo(road.x,road.z);ctx.strokeStyle='#fff4bc';ctx.lineWidth=3/k;ctx.stroke()}
+   ctx.beginPath();ctx.moveTo(a.x,a.z);ctx.lineTo(tip.x,tip.z);ctx.strokeStyle=err?'#ff3e47':'#ffce54';ctx.lineWidth=3/k;ctx.stroke();
+   ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.arc(tip.x,tip.z,5/k,0,Math.PI*2);ctx.fill();
+   if(err){const q=draft.invalid;ctx.fillStyle='#ff3e47';ctx.fillRect(q.x-5/k,q.z-5/k,10/k,10/k)}
+   b.style.touchAction='none';b.onpointerdown=e=>{
+    if(a.id||e.button!==0)return;const rect=c.getBoundingClientRect(),scale=192/rect.width/k;
+    const pos=e=>({x:(e.clientX-rect.left-rect.width/2)*scale,z:(e.clientY-rect.top-rect.height/2)*scale});
+    const start=pos(e),turn=G.dist(start,tip)<12/k,session=draft;let moved=false;
+    const drag=v=>{if(v.pointerId!==e.pointerId||session!==draft)return;const t=pos(v);if(!moved&&G.dist(t,start)<3*scale)return;moved=true;
+     edit(r,a,turn?angle(a,t):{x:a.x+t.x-start.x,z:a.z+t.z-start.z,dir:d});
+    };
+    const end=v=>{if(v.pointerId!==e.pointerId)return;removeEventListener('pointermove',drag);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);
+     if(v.type==='pointerup'&&!moved&&draft===session){for(let attempt=0;attempt<12;attempt++){
+      volba[p.id]=(volba[p.id]||0)+1;const target=Corridor.plan(s,mode,via,volba).stops?.find(t=>t.pid===a.pid);
+      if(target&&G.dist(a,target)>.01&&edit(r,a,target))break;
+     }}
+    };addEventListener('pointermove',drag);addEventListener('pointerup',end);addEventListener('pointercancel',end);
+   };skica.append(b);
   }
  }
  function price(){
@@ -61,6 +84,8 @@ globalThis.makePlanner=function(api,project,hint,complete){
   mapky(r);
   const list=$('items');list.replaceChildren();
   function row(title,n){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=title;dd.textContent=money(n);list.append(dt,dd)}
+  if(r.access!=null&&r.stops.length)row('Příjezd · '+km(r.stops.reduce((n,a)=>n+(a.access?.km||0),0)),r.access);
+  if(r.works)row('Přeložka trati',r.works);
   if(r.crossing)row("Křížení cizí trasy",r.crossing);
   if(edges.length){let bridges=0,tunnels=0;
    for(const e of edges){const rate=e.remote?(e.mode==='fast'?230:e.kind==='road'?75:130):e.kind==='rail'?4400:1900;bridges+=Math.round(2*rate*e.bridge);tunnels+=Math.round(3.2*rate*e.tunnel)}
@@ -70,22 +95,24 @@ globalThis.makePlanner=function(api,project,hint,complete){
   if(parcel){const a=r.asset;row('Cena za m²',0);list.lastChild.textContent=(r.cost*Ceny.index(Economy.year(s))/Land.area(a)).toLocaleString('cs-CZ',{maximumSignificantDigits:4})+' Kč';row('Daň / rok',Land.tax(s,a));row('S nádražím a linkou',Land.value(s,a,true))}
   else if(r.land!=null){row('Pozemek',r.market);row('Výkup +20 %',r.land-r.market);if(r.saving)row('Ušetříš',r.saving)}
   if(r.link){row(r.link.km?km(r.link.km):'Start',r.link.cost);if(r.added.length)row('Ústředny včetně půdy × '+r.added.length,r.cost-r.link.cost);if(r.discount)row('Úspora podél trasy',r.discount)}
-  else if(r.asset&&!parcel){row(r.asset.kind==="quarter"?Realty.units(r.asset)+" domů a ulice":"Výstavba",r.cost-r.land)}else if(!parcel)row(erase?'Odstranění':space?'Startovací plocha':'Stanice · '+r.stops.length+'×',r.cost-total('cost')-(r.land||0)-(r.crossing||0));
-  const box17=$("catchment"),offer=!erase&&!space&&!r.asset&&!r.link&&Demand.forecast(s,r);
+  else if(r.asset&&!parcel){row(r.asset.kind==="quarter"?Realty.units(r.asset)+" domů a ulice":"Výstavba",r.cost-r.land)}else if(!parcel)row(erase?'Odstranění':space?'Startovací plocha':r.move?'Přestavba':'Stanice · '+r.stops.length+'×',r.cost-(r.access||0)-(r.works||0)-total('cost')-(r.land||0)-(r.crossing||0));
+  const box17=$("catchment"),offer=!r.move&&!erase&&!space&&!r.asset&&!r.link&&Demand.forecast(s,r);
   box17.hidden=!offer;
   if(offer){const empty=offer.zones.some(x=>!x.home),num=n=>n.toLocaleString("cs-CZ");
    box17.classList.toggle("empty",empty);box17.textContent=(empty?"Pozor, tady nikdo nebydlí!\n":"")+offer.zones.map((x,i)=>`${i?"B":"A"} · ${km(x.r)} · ${num(x.home)} lidí · ${num(x.job)} prac. míst`).join("\n")+
     `\n${offer.vehicle?G.fleet[offer.vehicle][0]:"Bez linky"} · ${num(offer.count)} cest/rok\nTržby ${money(offer.paid)} · provoz ${money(offer.cost)}`;
   }
   row('Celkem',r.cost);if(deposit){row('Vklad do dcery',deposit);row('Zbude v rezervě',Math.max(0,deposit-r.cost))}row('Volné po nákupu',balance);
-  $('pay').disabled=balance<0;$('pay').textContent=parcel?'Koupit':r.asset?"Postavit":erase?'Zbourat OK':'Postavit';$('pay').dataset.cost=r.cost;
+  $('pay').disabled=balance<0||!!draft.invalid;$('pay').textContent=parcel?'Koupit':r.asset?"Postavit":erase?'Zbourat OK':r.stops.length?'Potvrdit umístění':'Postavit';$('pay').dataset.cost=r.cost;
   $('loan9').hidden=balance>=0||s.debt>=500000;$('short').textContent=balance<0?'Chybí '+money(-balance)+(s.debt>=500000?' · úvěr vyčerpán':''):'';
   $('via9').hidden=!via.length||!!r.link||!r.edges?.length;$('less9').hidden=via.length<3;
   const a=r.asset||r.stops[orient],box=$('angles');box.replaceChildren();$('turn9').hidden=!a||Land.lot(a);if(!a||Land.lot(a))return;
-  $('which9').textContent=G.place(a.pid).name+' · '+names[a.dir??a.suggested??0]+(r.stops.length>1?'  ⇄':'');$('which9').disabled=r.stops.length<2;
+  $('which9').textContent=G.place(a.pid).name+' · '+(names[a.dir??a.suggested??0]||String(a.dir*45).replace('.',',')+'°')+(r.stops.length>1?'  ⇄':'');$('which9').disabled=r.stops.length<2;
+  if(!r.asset)for(const step of [-.25,.25]){const b=document.createElement('button');b.textContent=step<0?'↶':'↷';b.id=step<0?'left25':'right25';b.onclick=()=>rotate(Napojeni.step((a.dir??a.suggested??0)+step));box.append(b)}
   for(const d of G.directions(G.place(a.pid),a)){const b=document.createElement('button');b.textContent=names[d];b.id='dir'+d;b.title=['Sever','Severovýchod','Východ','Jihovýchod','Jih','Jihozápad','Západ','Severozápad'][d];b.classList.toggle('chosen',d===(a.dir??a.suggested));b.onclick=()=>rotate(d);box.append(b)}
  }
  function rotate(d){const r=draft?.r,a=r?.asset||r?.stops[orient];if(!a)return;
+  if(!r.asset){const t=draft.invalid?.pid===a.pid?draft.invalid:a;return edit(r,a,{...t,dir:d??Napojeni.step((t.dir??a.suggested??0)+.25)})};
   const dirs=G.directions(G.place(a.pid),a);if(d==null)d=dirs[(dirs.indexOf(a.dir??a.suggested)+1)%dirs.length];if(!dirs.includes(d))return;
   if(Land.lot(a))return;a.dir=d;const e=r.edge;if(e&&!e.remote){const cost=r.cost-r.land-e.cost;Object.assign(e,G.profile(G.place(e.pid),e.a,e.b,e.kind));Object.assign(r,Land.quote(s,{...r,cost:cost+e.cost}))}
   key='';price();
@@ -105,7 +132,9 @@ globalThis.makePlanner=function(api,project,hint,complete){
   if(!Telecom.wires[k]&&!['road','rail','fast','air','sea'].includes(k))return false;
   if(draft&&!adding){hint('Nejdřív přidej bod, potvrď nebo zruš návrh.');return true}
   Plany.load(p);if(!via.length){volba={};key='';mode=k;via=[p];hint('Z '+p.name+' · vyber cíl na mapě nebo lupou.');if(api.view.d>2500)api.fly(p,1350,'region')}
-  else propose(adding?via.toSpliced(-1,0,p):[...via,p],touch);
+  else {const active=via,next=adding?via.toSpliced(-1,0,p):[...via,p];let frames=0;
+   function loaded(){if(active!==via)return;if(frames++<90&&next.some(t=>t.id&&!Plany.load(t)))return requestAnimationFrame(loaded);propose(next,touch)}loaded();
+  }
   return true;
  }
  function pixel(p){const v=api.axes(p).up.multiplyScalar(World.R);if(v.dot(api.camera.position)<World.R**2)return [-9999,-9999];v.project(api.camera);return [(1+v.x)*innerWidth/2,(1-v.y)*innerHeight/2]}
@@ -122,11 +151,23 @@ globalThis.makePlanner=function(api,project,hint,complete){
  }
  function erase(obj,touch){if(!obj)return hint('Vyber vlastní stavbu.');show({stops:[],cost:0},{erase:obj,touch})}
  // Přesouváme pouze návrh. Starý rozpočet přežije neplatné místo i druhý prst.
+ function angle(a,t){return {...a,dir:Napojeni.step(Math.atan2(t.x-a.x,a.z-t.z)*4/Math.PI)}}
+ function edit(r,a,q){
+  const next=Poloha.adjust(s,r,a,q),ok=!!next.stops;
+  orient=r.stops.indexOf(a);draft.r=ok?next:r;draft.invalid=ok?null:{...a,x:q.x,z:q.z,dir:q.dir??a.dir};
+  let reason=ok?"":next.error;
+  if(ok)for(const [i,t] of next.stops.entries())if(i!==orient){
+   const issue=Napojeni.collision(s,G.place(t.pid),{...t,dir:t.dir??t.suggested??0});if(issue){orient=i;draft.invalid=t;reason=issue;break}
+  }
+  $("moveNote").textContent=reason;key="";price();return ok;
+ }
+ function tip25(a){return G.exit({...a,dir:a.dir??a.suggested??0},a.kind==='air'?.42:.28)}
  function handle(e){
   if(!draft||via.length||draft.erase||draft.space)return;
   const {r}=draft;
   for(const a of r.asset?[r.asset]:r.stops){
    if(a.pid!==api.local?.place.id)continue;
+   if(!r.asset){const [u,v]=project(tip25(a));if(Math.hypot(e.clientX-u,e.clientY-v)<20)return {a,r,draft,turn:true}}
    const [x,y]=project(a);if(Math.hypot(e.clientX-x,e.clientY-y)<=32)return {a,r,draft};
   }
  }
@@ -135,6 +176,7 @@ globalThis.makePlanner=function(api,project,hint,complete){
   const {a,r}=h,p=G.place(a.pid),t=Realty.types[a.kind];let next;
   if(end){
    const at={x:a.x+end.x-start.x,z:a.z+end.z-start.z,dir:a.dir};
+   if(!r.asset){if(edit(r,a,h.turn?angle(a,end):at)&&finish)placePanel();return}
    if(r.asset){const dx=t.size*a.nx/2,dz=t.size*a.nz/2;
     next=a.kind==='quarter'||Land.lot(a)?Realty.plan(s,p,a.kind,{x:at.x-dx,z:at.z-dz},{x:at.x+dx,z:at.z+dz},a.dir):Realty.plan(s,p,a.kind,at,at,a.dir);
    }else if(r.edge){const {a:u,b:v}=r.edge;
@@ -182,7 +224,7 @@ globalThis.makePlanner=function(api,project,hint,complete){
  function paint(){network();demandMap();if(!draft&&!via.length)return;
   if(draft&&(cash!==s.cash||quotedYear!==Economy.year(s)))price();
   const {view:v}=api,id=[v.lat,v.lon,v.d,v.tilt,v.yaw,innerWidth,innerHeight].join('/');if(id===key)return;key=id;
-  ghost.replaceChildren();const {r,erase,space}=draft||{},color=erase?'#ff8b67':'#75ffdb';
+  ghost.replaceChildren();const {r,erase,space}=draft||{},color=draft?.invalid?'#ff4054':erase?'#ff8b67':'#75ffdb';
   function add(tag,attrs){const o=document.createElementNS(ghost.namespaceURI,tag);for(const [k,v] of Object.entries(attrs))o.setAttribute(k,v);ghost.append(o)}
   function line(pts){add('polyline',{points:pts.map(p=>p.slice(0,2).join(',')).join(' '),style:'stroke:'+color})}
   function mark([x,y],d){add('circle',{cx:x,cy:y,r:10,fill:color,stroke:'#053048','stroke-width':3});if(d!=null)arrow(x,y,d*Math.PI/4+v.yaw)}
@@ -211,7 +253,11 @@ globalThis.makePlanner=function(api,project,hint,complete){
     }
     const [x,y]=project(a),[u,w]=project(G.exit(a,.2));arrow(x,y,Math.atan2(u-x,y-w));
    }
-   for(const a of space?[space]:erase&&!erase.points?[erase]:r?.stops||[]){if(a.pid!==api.local.place.id)continue;
+   for(const orig of space?[space]:erase&&!erase.points?[erase]:r?.stops||[]){const a=orig===r?.stops[orient]&&draft.invalid?draft.invalid:orig;if(a.pid!==api.local.place.id)continue;
+    if(!erase&&!space){const [cx,cy]=project(tip25(a));add('circle',{class:'grip25',cx,cy,r:10,fill:'#ffce54',stroke:'#182f40','stroke-width':3});
+     const v=Napojeni.front(a),u=a.access;if(u)line([a,v,{...u,y:World.height(G.place(a.pid),u.x,u.z)+.018}].map(project));
+     if(a.kind==='rail')for(const dz of [-.028,.028])line([-.18,.27].map(d=>project(G.exit({...G.exit({...a,dir:a.dir??a.suggested??0},d),dir:(a.dir??a.suggested??0)+2},dz))));
+    }
     const [x,y]=project(a),dir=a.dir??a.suggested??0,length=a.kind==='air'?.34:a.kind==='rail'?.17:.12,width=a.kind==='air'?.07:.05;
     const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,w])=>project(G.exit({...G.exit({...a,dir},length*u),dir:dir+2},width*w)).slice(0,2).join(','));
     add('polygon',{points:corners.join(' '),fill:color,'fill-opacity':.53,stroke:'#e8ffff','stroke-width':2});mark([x,y]);if(!erase&&!space){const [u,v]=project(G.exit({...a,dir:a.dir??a.suggested??0},.2));arrow(x,y,Math.atan2(u-x,y-v))}

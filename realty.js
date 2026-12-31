@@ -19,6 +19,7 @@ globalThis.Realty=(()=>{
  const conflict=(s,p,q,r)=>s.assets.some(a=>(!Land.lot(a)||a.lease||a.farm)&&a.pid===p.id&&covers(a,q.x,q.z,r));
  function plan(s,p,k,q,b=q,dir=0){
   const t=types[k],year=Economy.year(s),fail=error=>({error});
+  if(Dejiny.blocked(s,{pid:p?.id,kind:k}))return fail('Tento obor je zde pro soukromníky uzavřený.');
   if(!p?.pop||!Economy.population(s,p))return fail('Vyber město, které už existuje.');
   if(!Object.hasOwn(types,k)||year<since(k,p))return fail('Tato stavba zatím není dostupná.');
   if(s.assets.length>=500||s.month+t.months>=Economy.END)return fail('Další stavbu už nestihneme.');
@@ -45,7 +46,7 @@ globalThis.Realty=(()=>{
   // Půda se neodepisuje. Stavbě zůstane po 60 letech 25 %.
   const budova=Math.min(a.cost,types[a.kind].price*units(a));
   const wear=Math.min(.75,Math.max(0,s.month-a.ready)/960);
-  return Math.round((a.cost-budova*wear)*(ready(s,a)?.81:.55)*Math.min(1.8,Math.sqrt(Math.max(.45,ratio)))*(1+a.occ*.001))}
+  return Math.round((a.cost-budova*wear)*(ready(s,a)?.81:.55)*Math.min(1.8,Math.sqrt(Math.max(.45,ratio)))*(1+a.occ*.001)*Mesto.price(s,a))}
  function sell(s,a){if(Telecom.node(a))return false;if(Land.lot(a))return Land.manage(s,a,"sell");if(!s.assets.includes(a)||!ready(s,a)||s.month>=Economy.END)return false;
   Economy.book(s,'resale',value(s,a));s.assets.splice(s.assets.indexOf(a),1);s.version++;return true}
  const producer=a=>['depot','plant','hub'].includes(a.kind);
@@ -65,15 +66,15 @@ globalThis.Realty=(()=>{
    const jobs=zone.job>0||around.some(b=>types[b.kind].group===2),shops=around.some(b=>types[b.kind].need),access=Math.min(1,a.served/24);
    const use=t.group===1?.12+.11*market+.47*access+.1*jobs+.1*shops:.06+.3*market+.5*access;
    const stock=t.need?Math.min(1,a.goods/t.need):1;a.goods=Math.max(0,a.goods-t.need);
-   a.served=0;a.occ=t.group===3||t.group===2&&!market&&!access||t.group===1&&!jobs&&!access?0:Math.round(100*Market.demand(s,a.pid,t.group)*Math.min(1,use+amenity*.55)*(a.kind==='mall'?stock:.55+.45*stock));
-   const base=t.price*units(a),gross=Math.round(s.market.price*base*(t.group===2?.014:.011)*a.occ/100*(1+.18*Telecom.signal(s,a.pid))*(1+amenity)*(.39+.61*access));
-   a.sales=t.group===2?Math.round(gross*.55*stock):0;a.rent=gross-(t.group===2?Math.round(gross*.55):0);a.run=Math.ceil(base*(t.group===3?.002:.0027));
+   a.served=0;a.occ=t.group===3||t.group===2&&!market&&!access||t.group===1&&!jobs&&!access?0:Math.min(100,Math.round(100*Market.demand(s,a.pid,t.group)*Math.min(1,use+amenity*.55)*(a.kind==='mall'?stock:.55+.45*stock)));
+   const base=t.price*units(a),gross=Math.round(Cykly.rent(s,p)*s.market.price*base*(t.group===2?.014:.011)*a.occ/100*(1+.18*Telecom.signal(s,a.pid))*(1+amenity)*(.39+.61*access));
+   a.sales=t.group===2?Math.round(gross*.55*stock):0;a.rent=Math.round((gross-(t.group===2?Math.round(gross*.55):0))*Mesto.rent(s,a));a.run=Math.ceil(base*(t.group===3?.002:.0027));
    E.book(s,'rent',a.rent);E.book(s,'retail',a.sales);E.book(s,'upkeep',a.run);
    const growth=t.group===3?3:Math.ceil(units(a)*a.occ/40*(1+amenity));
    s.service[a.pid]=(s.service[a.pid]||0)+growth;
    const stops=s.stops.filter(b=>near(a,b,.95)).sort((b,c)=>G.dist(a,b)-G.dist(a,c));
    if(stops.length){const b=stops[0],bin=s.stocks['t'+b.id]??={};
-    if(producer(a))bin.zboží=Math.min(90,(bin.zboží||0)+(a.kind==='plant'?36:18));
+    if(producer(a))bin.zboží=Math.min(90,(bin.zboží||0)+Obsluha.output(s.industry,'t'+b.id,a.kind==='plant'?36:18));
    }
   }
  }

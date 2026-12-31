@@ -26,7 +26,19 @@ globalThis.Sizes=(()=>{
   if(train)label+=` · ${kw} kW · ${cars} ${cars===1?'vůz':cars<5?'vozy':'vozů'}`;
   return {id,f,kind,name,label,size,cars,kw,year,estimate:!['jet','container','fast','maglev'].includes(id)||size!=='M',capacity,price,speed,range,crew,life,reliability};
  }
- function list(s,id,cars=4){return keys.map(k=>spec(id,k,k==='L'&&E.family[id]==='train'?Math.min(cars,id==='motor'?4:8):undefined)).filter(x=>x&&x.year<=E.year(s))}
+ function variants(s,id,cars=4){return keys.map(k=>spec(id,k,k==='L'&&E.family[id]==='train'?Math.min(cars,id==='motor'?4:8):undefined)).filter(Boolean).map(x=>({...x,locked:x.year>E.year(s)}))}
+ function list(s,id,cars=4){return variants(s,id,cars).filter(x=>!x.locked).map(({locked,...x})=>x)}
+ // Jeden zdroj typů pro katalog, obnovu, přesuny i automatické firmy.
+ function offer(s,a,b,r,cargo,vehicle){
+  if(!a||!b||a===b||a.kind!==b.kind)return [];
+  const G=Transport,stops=r?.via?.map(id=>G.stop(s,id))||[a,b];
+  return Object.keys(E.fleet).filter(id=>{
+   if(E.fleet[id][1]!==a.kind||vehicle&&E.family[id]!==E.family[vehicle]||id==='train'&&r?.fast)return false;
+   if(!E.allowed(s,id,a,b)&&E.since[id]<=E.year(s))return false;
+   if(id==='tube'&&a.pid===b.pid)return false;
+   return stops.some(x=>stops.some(y=>x!==y&&(r?.via||x===a)&&G.options(x,y,id,s).some(c=>!cargo||cargo===c)));
+  });
+ }
  function current(l){return spec(l.vehicle,l.size,l.cars)}
  const requirements={air:['Velké letiště s dráhou 3 200 m',36000],sea:['Hluboký přístav (14 m)',14800],rail:['Dlouhé nástupiště (240 m)',4600],road:['Zpevněná silnice a rampa',900]};
  function needs(s,a,b,r,x){
@@ -42,5 +54,5 @@ globalThis.Sizes=(()=>{
  // Místo volného přepisování parametrů ukládáme jen klíč velikosti a délku.
  function setup(l,r,x){const base=Math.max(3,Math.log1p(r.km)*(r.fast?180:220)/x.speed);
   Object.assign(l,{size:x.size,cars:x.cars,speed:x.speed,capacity:x.capacity,cost:x.price+r.fee,base,duration:base});return l}
- return {keys,words,spec,list,current,needs,setup};
+ return {variants,offer,requirements,keys,words,spec,list,current,needs,setup};
 })();

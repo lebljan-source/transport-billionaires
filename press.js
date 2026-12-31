@@ -1,5 +1,5 @@
 'use strict';
-if(typeof module!=='undefined'&&module.exports)require('./landmarks');
+if(typeof module!=='undefined'&&module.exports){require('./landmarks');require('./dejiny');require('./cykly');require('./valky');require('./zakazky')}
 globalThis.Press=(()=>{
  const regional={europe:'Evropský telegraf tratí',north:'Northern Track Gazette',latin:'Correo del Andén',pacific:'Southern Rail & Tide',west:'Karavanní obzor',east:'Východní kurýr cest',africa:'Meridian Transit Post'};
  const titles=new Map(Object.entries({'Praha':'Pražský posel','New York':'The New York Track Chronicle','Londýn':'London Junction Courier','Sydney':'Sydney Harbour Herald-Post','Tokio':'Tokijské listy cest'}));
@@ -30,7 +30,10 @@ globalThis.Press=(()=>{
  function issue(s,p=current(s)){
   const y=Economy.year(s),city=Chronicle.key(p),articles=[];
   function put(tag,headline,text,action=0){articles.push({month:s.month,pid:p.id,tag:y>2026?'Scénář hry':tag,headline,text,action})}
+  Dejiny.news(s,p,put);
+  const news=Valky.report(s,p);if(news)put('Doprava',...news,-1);
   for(const [name,date,h,t] of history)if(name===city&&date===y)put('Historie',h,t);
+  Cykly.news(s,p,put);
   for(const [year,h,t,action] of tech)if(year===y)put('Technika · tip pro hru',h,t,action??-1);
   for(const m of Monuments.active(p,y))if(m.year===y&&!m.estimate&&!/Transamerická|Baťův|Chrysler|Sears|Petronas|Bank|Eureka|Shanghai Tower|Taipei|Transamerica|CN Tower|Willis|Trump|Burj Khalifa/i.test(m.name))put('Městská kronika · herní mapa','Nová dominanta: '+m.name,'Od tohoto roku se stavba objevuje na mapě. Zkontroluj spojení do centra.');
   if(y===1973||y===1979)put('Svět · dějiny','Ropný šok mění ceny paliva',y===1973?'Ropné embargo zasáhlo mimo jiné USA. Ve hře porovnej provozní náklady vozidel.':'Revoluce v Íránu narušila dodávky ropy. Ve hře zkontroluj výdaje na provoz.',1);
@@ -48,8 +51,8 @@ globalThis.Press=(()=>{
   if(s.month%12===0){for(const m of Monuments.list)if(!m.estimate&&m.year===Economy.year(s)&&m.city!==Chronicle.key(p)){
    const q=World.get(m.city);if(q&&local(s,q.id))for(const a of issue(s,q))if(a.tag.startsWith("Městská"))publish(s,a);
   }}
-  if(s.growth[p.id]&&s.month%12===6)publish(s,{pid:p.id,month:s.month,headline:'Obsluha přivádí obyvatele',tag:'Hra · tvůj holding',text:`Díky službám tvého holdingu má město navíc ${s.growth[p.id].toLocaleString('cs-CZ')} obyvatel.`,action:-1});
+  if(s.growth[p.id]&&s.month%12===6)publish(s,{pid:p.id,month:s.month,headline:'Obsluha přivádí obyvatele',tag:'Hra · tvůj holding',text:`Díky obsluze a výstavbě má město navíc ${s.growth[p.id].toLocaleString('cs-CZ')} obyvatel.`,action:-1});
  }
- function validate(s,check,int,list){const a=s.press;check(a&&int(a.frequency,2)&&list(a.archive,100));for(const x of a.archive)check(x&&int(x.month,s.month)&&Transport.place(x.pid)&&[-1,0,1,2,5,6,7].includes(x.action)&&(x.action!==6||int(x.firm,5))&&[x.headline,x.text,x.tag].every(t=>typeof t==='string'&&t.length<=600))}
+ function validate(s,check,int,list){Zakazky.validate(s,check,int,list);const a=s.press;check(a&&int(a.frequency,2)&&list(a.archive,100));for(const x of a.archive)check(x&&int(x.month,s.month)&&Transport.place(x.pid)&&[-1,0,1,2,5,6,7].includes(x.action)&&(x.action!==6||int(x.firm,5))&&[x.headline,x.text,x.tag].every(t=>typeof t==='string'&&t.length<=600))}
  return {title,style,tech,issue,publish,focus,local,current,close,validate,init};
 })();
