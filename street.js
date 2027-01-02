@@ -96,6 +96,7 @@ globalThis.makeStreet=function({scene,era,blocks,moving,material,p,pop,size,lane
   }
  }
  moving.push((time,d)=>{
+  time*=.65;
   mesh.visible=d<9;if(tires)tires.visible=mesh.visible;if(!mesh.visible)return;
   for(const path of routes){
    let px,py=.021,pz,u,v,slope=0;

@@ -44,7 +44,7 @@ globalThis.Telecom=(()=>{
  function endpoints(s,l){return [l.a,l.b].map(id=>s.assets.find(a=>node(a)&&key(a)===id))}
  function validate(s,check,int){const list=s.assets.filter(node);check(new Set(list.map(key)).size===list.length);
   for(const a of items(s)){
-   check(Object.hasOwn(tech,a.kind)&&int(a.ready,s.month)&&Economy.year({month:a.ready})>=tech[a.kind][1]&&int(a.cost)&&a.cost>0&&(a.refit==null||int(a.refit,s.month)&&a.refit>=a.ready));
+   check(Object.hasOwn(tech,a.kind)&&int(a.ready,s.month)&&Economy.year({month:a.ready})>=(sites[a.kind]?Realty.since(a.kind,Transport.place(a.pid)):tech[a.kind][1])&&int(a.cost)&&a.cost>0&&(a.refit==null||int(a.refit,s.month)&&a.refit>=a.ready));
    if(s.holding.links.includes(a)){
     if(sat(a))check(Transport.place(a.pid)?.pop&&s.holding.links.filter(l=>a.kind===l.kind).length===1);
     else{const [u,v]=endpoints(s,a);check(Object.hasOwn(wires,a.kind)&&u&&v&&u!==v&&u.pid===a.pid&&v.pid===a.to&&Number.isFinite(a.km)&&a.km>0)}

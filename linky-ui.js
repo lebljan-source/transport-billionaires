@@ -1,6 +1,6 @@
 'use strict';
 // Panely uvnitř již pozastavené správy linek. Všechny návrhy jsou nezávazné.
-globalThis.makeLinky24=function(s,refresh,swap){
+globalThis.makeLinky24=function(s,refresh,swap,build){
  const G=Transport,L=Linky,D=Depo,E=Economy,O=Odprodej;
  const put=(parent,tag,text,cls)=>{const a=document.createElement(tag);if(cls)a.className=cls;if(text!=null)a.textContent=text;parent.append(a);return a};
  const btn=(p,t,act,id)=>{const b=put(p,'button',t);b.type='button';b.onclick=act;if(id)b.id=id;return b};
@@ -22,9 +22,9 @@ globalThis.makeLinky24=function(s,refresh,swap){
    });
    const add=card(p);put(add,'b','Další zastávka');const row=bar(add),where=select(row,[...names.map((n,i)=>[i,i?'Před '+n:'Na začátek']),[v.length,'Na konec']],'pos24');where.value=pos;
    const input=put(row,'input');input.placeholder='Hledat místo';input.id='filter24';const target=bar(add),to=select(target,[],'target24');
-   const choices=[...s.stops.filter(a=>a.kind===kind&&!a.idle&&!v.includes(a.id)).map(a=>[a.id,station(a.id)]),...World.places.filter(q=>!v.includes(q.id)&&!s.stops.some(a=>a.kind===kind&&a.pid===q.id)).map(q=>[q.id,q.name+' · '+q.kind]).sort((a,b)=>a[1].localeCompare(b[1],'cs'))];
+   const choices=[...s.stops.filter(a=>a.kind===kind&&!a.idle&&!v.includes(a.id)).map(a=>[a.id,station(a.id)]),...World.places.filter(q=>Evropa.start(q)<=Economy.year(s)&&!v.includes(q.id)&&!s.stops.some(a=>a.kind===kind&&a.pid===q.id)).map(q=>[q.id,Evropa.name(q,Economy.year(s))+' · '+q.kind+(q.eu?' · '+q.eu.k:'')]).sort((a,b)=>a[1].localeCompare(b[1],'cs'))];
    const plain=x=>x.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
-   function fill(){to.replaceChildren();for(const [key,n] of choices)if(plain(n).includes(plain(input.value)))to.add(new Option(n,key))}
+   function fill(){to.replaceChildren();for(const [key,n] of choices)if(plain(n).includes(plain(input.value))){to.add(new Option(n,key));if(to.length>=90)break}}
    input.oninput=fill;fill();btn(target,'Přidat',()=>{if(to.value&&v.length<16){v.splice(+where.value,0,Number(to.value)||to.value);pos=v.length;draw()}},'add24');
    if(v.join()===L.ids(l).join())return note(p,'Přidej město nebo změň pořadí šipkami. Zaplatíš jen to, co chybí.');
    const q=L.plan(s,l,v);if(q.error)return msg(p,q.error);
@@ -56,6 +56,7 @@ globalThis.makeLinky24=function(s,refresh,swap){
    const opts=l?[l.cargo]:G.options(G.stop(s,via[0]),G.stop(s,via[1]),list[0].vehicle,s);
    const cargo=select(payload,opts.map(x=>[x,x]),'cargo24');if(opts.includes(list[0].cargo))cargo.value=list[0].cargo;
    const picks=new Map();function render(){info.replaceChildren();const r=L.route(s,via);
+    if(!r.error&&k==='rail')ui.wires(info,r,()=>move(list));
     if(!r.error)for(const v of list)picker(info,{...v,cargo:cargo.value||v.cargo},r,picks,render,true);
     const q=D.quote(s,list,via,cargo.value,picks);if(q.error)return msg(info,q.error);
     for(const v of q.moves)msg(info,`Vůz ${v.l.id} · ${v.ship?'lodí':'po síti'} · ${Math.round(v.km)} km · ${v.months} měs. · ${cash(v.price)}`);
@@ -74,7 +75,10 @@ globalThis.makeLinky24=function(s,refresh,swap){
     picker(entry,l,l,picks,draw).value=Obnova.key(x)}
   }age.onchange=draw;draw();
  }
- function fleet(){const p=open('Vozový park'),selected=new Set(),r=bar(p),bulk=btn(r,'Přesunout vybrané',()=>move([...selected]),'bulk24'),renew=btn(r,'Obnovit staré',renewal,'renew29'),store=btn(r,'Do depa',()=>park([...selected]));
+ const ui=makePark39(s,{open,btn,put,bar,card,note,msg,confirm,done,select,station,cash,move,park,renewal,fleet,build});
+ globalThis.Park39={...ui,fleet,renewal,build};
+ function fleet(kind,focus){if(!Object.hasOwn(Zazemi.names,kind))kind="all";
+  const p=open("Vozový park"),draw=ui.controls(p,kind,focus);
   const hubs=s.stops.filter(a=>Market.capacity(a)&&Napojeni.hub(s,a));
   if(hubs.length){const list=put(p,'details');put(list,'summary','Uzly firmy · '+hubs.length);
    note(list,'Přestupy a svoz fungují jako u ostatních stanic. Rozšíření zdvojnásobí odbavení této stanice, nikoli vozidla.');
@@ -84,16 +88,17 @@ globalThis.makeLinky24=function(s,refresh,swap){
     },'hub26-'+a.id);
    }
   }
-  bulk.disabled=store.disabled=true;note(p,'Zaškrtni více vozů pro společný přesun. V depu stárnou čtyřikrát pomaleji.');
-  if(!D.all(s).length)msg(p,'Zatím nemáš žádné vozy.');
-  for(const l of D.all(s)){
-   const box=card(p),h=put(box,'label'),c=put(h,'input');c.type='checkbox';c.disabled=!!(l.transfer||l.damage);c.onchange=()=>{if(c.checked)selected.add(l);else selected.delete(l);bulk.disabled=!selected.size;store.disabled=bulk.disabled||[...selected].some(v=>v.park)};
+  draw((p,v,selected,update)=>{const l=v.l;
+   const box=card(p),h=put(box,"label"),c=put(h,"input");box.id="machine39-"+l.id;c.type="checkbox";c.disabled=!!l.transfer;c.onchange=()=>{if(c.checked)selected.add(l);else selected.delete(l);update()};
+   put(h,"span",({train:"🚆",tram:"🚋",bus:"🚌",truck:"🚛",ship:"🚢",plane:"✈️"})[E.family[l.vehicle]],"pic39");
    put(h,'b',` ${l.id} · ${G.fleet[l.vehicle][0]} · ${Sizes.current(l).label}`);
    put(box,'div',l.transfer?`${l.transfer.ship?'Lodí':'Přesun'} · ${l.transfer.via.map(i=>station(i)).join(' → ')} · zbývá ${l.transfer.until-s.month} měs.`:l.park?`${D.name(l)} · ${place(l.park)} · ${cash(D.fee(l))}/měs.`:line(l),'route24');
-   note(box,`Stáří ${E.age(s,l)} let · zisk za provoz ${cash(l.income-l.spent)}`);
-   if(c.disabled)continue;const actions=bar(box);btn(actions,'Přesunout',()=>move([l]),'move24-'+l.id);
+   note(box,`Výroba ${v.made} · ${v.age} let · ${l.wreck?"vrak":l.damage?"poškozený":E.age(s,l)>Sizes.current(l).life?"opotřebený":"v pořádku"} · spolehlivost ${v.reliability} %`);
+   put(box,"div",`${v.months} uzavřených měsíců · tržby ${cash(v.sales)} · náklady ${cash(v.cost)} · hodnota ${cash(v.value)}`);
+   if(c.disabled)return;const actions=bar(box);if(l.damage){btn(actions,"Opravit",()=>ui.batch([l],"Opravit"));return}
+   btn(actions,"Přidělit na linku",()=>move([l]),"move24-"+l.id);
    btn(actions,'Vyměnit',()=>{
-    if(!l.park){panel.close();swap(l);return}
+    if(!l.park){panel.close();if(!document.getElementById('dispatch').open)document.getElementById('lines').click();swap(l);return}
     const pane=open('Výměna v depu',fleet),picks=new Map(),sum=put(pane,'div');
     const draw=()=>{sum.replaceChildren();const q=Obnova.quote(s,0,l,picks);if(!q.items.length)return;
      msg(sum,`Po výkupu: ${cash(q.net)}`);confirm(sum,()=>done(Obnova.buy(s,0,l,picks)?{}:{error:'Na výměnu chybí peníze.'},fleet),'Potvrdit výměnu')};
@@ -101,7 +106,7 @@ globalThis.makeLinky24=function(s,refresh,swap){
    },'swap31-'+l.id);
    if(!l.park)btn(actions,'Do depa',()=>park([l]),'park24-'+l.id);
    btn(actions,'Prodat',()=>{const p=open('Prodej vozu '+l.id,fleet);msg(p,`${G.fleet[l.vehicle][0]} · dostaneš ${cash(E.prodej(s,l))}. ${l.park?'':'Linka skončí.'}`);confirm(p,()=>done(D.sell(s,l),fleet))});
-  }
+  });
  }
  function sell(x){const p=open('Trať a stavby'),objects=[...s.edges,...s.stops];
   if(objects.length){const el=select(bar(p),objects.map(a=>[a.id,(a.idle?'Odstaveno · ':'')+title(a)]),'asset24');if(x)el.value=x.id;
@@ -128,13 +133,14 @@ globalThis.makeLinky24=function(s,refresh,swap){
  }
  function nav(p){const r=put(p,'div',null,'nav24');btn(r,'Vozový park',fleet,'fleet24');btn(r,'Trať a stavby',()=>sell(),'sale24');
   for(const [t,f,redo] of [['Zpět',G.undo,false],['Znovu',G.redo,true]]){const q=G.preview(s,redo);if(!q.error)btn(r,t+' · '+q.name,()=>done(f(s)),redo?'redo24':'undo24')}
-  btn(r,'Jak na to',()=>{const b=open('Linky · nápověda');for(const t of ['Prodloužit: vyber město a kam ho vložit. Šipkami měň pořadí, křížkem vynech zastávku. Koleje zůstanou. Vůz obsluhuje i mezilehlé cíle.','Po šesti ztrátových měsících zkus menší vůz nebo jiné zastávky. Ve Vozovém parku můžeš dát vůz do depa a vybrat novou trasu. Nejdřív ji postav. Přes moře a mezi oddělenými sítěmi platíš i loď.','Prodat trať: porovnej nabídku kupce, dražbu, šrot a odstavení. Samostatně lze zpeněžit půdu. Tady také najdeš trasy soupeřů. Před potvrzením zkontroluj dotčené linky.','Ceny jsou v korunách aktuálního roku, v závorce v cenách roku 1900. Oběh je v sekundách při základní rychlosti. Zpět použij hned, než pustíš čas.'])msg(b,t)});
+  btn(r,'Jak na to',()=>{const b=open('Linky · nápověda');for(const t of ['Mimo stavbu klepni na stanici nebo její bod (zelený vlastní, oranžový cizí). Při překryvu vyber ze seznamu. Zvětšit ukáže cenu, Zmenšit vrátí 45 % ceny stupně. Dlouhé vlaky a velká letadla potřebují stupeň 2 na celé trase. Přetížení závisí i na četnosti a sdíleném provozu. Zpět najdeš ve Stavět před posunem času.','Prodloužit: vyber město a kam ho vložit. Šipkami měň pořadí, křížkem vynech zastávku. Koleje zůstanou. Vůz obsluhuje i mezilehlé cíle.','Po šesti ztrátových měsících zkus menší vůz nebo jiné zastávky. Ve Vozovém parku můžeš dát vůz do depa a vybrat novou trasu. Nejdřív ji postav. Přes moře a mezi oddělenými sítěmi platíš i loď.','Prodat trať: porovnej nabídku kupce, dražbu, šrot a odstavení. Samostatně lze zpeněžit půdu. Tady také najdeš trasy soupeřů. Před potvrzením zkontroluj dotčené linky.','Ceny jsou v korunách aktuálního roku, v závorce v cenách roku 1900. Oběh je v sekundách při základní rychlosti. Zpět použij hned, než pustíš čas.'])msg(b,t)});
  }
  function actions(l,row,buttons){const lost=l.loss>=6;
   const text=put(row,'div',line(l)+(l.via?' · tržby po úsecích: '+l.paths.map((_,i)=>cash(l.segments[i]||0)).join(' / '):''),'route24');row.insertBefore(text,buttons);
   if(lost){const warn=put(row,'div',`Linka prodělává ${l.loss} měsíců v řadě. Zkus jiné zastávky nebo menší vůz.`,'warn24');row.insertBefore(warn,buttons)}
   const r=put(row,'div',null,'nav24');row.insertBefore(r,buttons);btn(r,'Prodloužit',()=>editor(l,true),'extend24-'+l.id);btn(r,'Upravit zastávky',()=>editor(l,false),'edit24-'+l.id);btn(r,'Do depa',()=>park([l]));
+  if(D.kind(l)==='rail')ui.wires(r,l,refresh);
   if(lost){btn(r,'Změnit velikost',()=>swap(l));btn(r,'Zrušit linku',()=>park([l]));btn(r,'Prodat trať',()=>sell(s.edges.find(e=>l.edges.includes(e.id))||G.stop(s,l.a)),'loss24-'+l.id)}
  }
- return {nav,actions};
+ return {nav,actions,sell};
 };

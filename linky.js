@@ -36,6 +36,7 @@ globalThis.Linky=(()=>{
  function suitable(s,r,l){
   const a=G.stop(s,r.a),b=G.stop(s,r.b),x=Sizes.current(l);
   if(!x||!a||!b||x.kind!==a.kind||!E.allowed(s,l.vehicle,a,b)||l.vehicle==='train'&&r.fast)return false;
+  if(l.vehicle==='electric'&&Zazemi.wire(s,r).cost!==0)return false;
   if(Sizes.needs(s,a,b,r,x).cost||ids(r).some(id=>Sizes.needs(s,a,G.stop(s,id),r,x).cost))return false;
   const v=ids(r);return Smes.active(l).every(c=>v.some(i=>v.some(j=>i!==j&&G.options(G.stop(s,i),G.stop(s,j),l.vehicle,s).includes(c))));
  }

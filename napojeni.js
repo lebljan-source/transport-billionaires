@@ -7,12 +7,13 @@ globalThis.Napojeni=(()=>{
  const xy=([x,z])=>({x,z});
  const group=(s,a)=>{
   const G=Transport,local=s.stops.filter(b=>b.pid===a.pid&&!b.idle);
-  function main(b){if(b.kind!=='road')return b;
-   let best=b,d=.61;for(const c of local)if(c.kind!=='road'&&G.dist(b,c)<d){best=c;d=G.dist(b,c)}return best}
+  const feeder=b=>b.kind==='road'||b.kind==='rail'&&b.tramStop===true;
+  function main(b){if(!feeder(b))return b;
+   let best=b,d=.61;for(const c of local)if(!feeder(c)&&G.dist(b,c)<d){best=c;d=G.dist(b,c)}return best}
   const m=main(a);return [m,...local.filter(b=>b!==m&&main(b)===m)];
  };
  function hub(s,a){const g=group(s,a);return g[0].kind!=='road'&&s.lines.filter(l=>(l.via||[l.a,l.b]).some(i=>g.some(b=>b.id===i))).length>1}
- function name(s,a){const g=group(s,a);return (hub(s,a)?'Uzel '+g[0].id+' · ':g.length>1?'Přestup '+g[0].id+' · ':'')+(a.repair?'⚠ upravit · ':'')+(a.kind==='rail'&&cargo(s,a)?'Nákladové nádraží':Transport.stopTypes[a.kind][0])+' '+a.id}
+ function name(s,a){if(a.label38)return a.label38;const g=group(s,a);return (hub(s,a)?'Uzel '+g[0].id+' · ':g.length>1?'Přestup '+g[0].id+' · ':'')+(a.repair?'⚠ upravit · ':'')+(a.tramStop?'Tramvajová zastávka':a.kind==='rail'&&cargo(s,a)?'Nákladové nádraží':Transport.stopTypes[a.kind][0])+' '+a.id}
  const plants=(s,a)=>s.assets.filter(b=>b.pid===a.pid&&(Realty.producer(b)||b.farm)&&Transport.dist(a,b)<=.95);
  function cargo(s,a){return !Transport.place(a.pid).pop||plants(s,a).length>0||s.lines.some(l=>!Demand.human(l.cargo)&&(l.via||[l.a,l.b]).includes(a.id))}
  function sites(s,p){return p.pop?Monuments.active(p,Economy.year(s)).map(({model},j)=>{const [x,z]=Corridor.pozice[model]||[.43+j*.53,-.42];return {x,z}}):[]}

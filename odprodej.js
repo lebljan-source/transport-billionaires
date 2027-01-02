@@ -23,10 +23,11 @@ globalThis.Odprodej=(()=>{
   return {pid:a.pid,x:a.x,z:a.z,m2,limit:Math.floor(base*.09)};
  }
  const value=(s,a)=>Math.min(a.limit,Math.floor(a.m2*Land.rate(s,G.place(a.pid),a)*.85));
- function land(s,a){if(!s.plots24?.includes(a))return fail('Půda není tvoje.');const n=value(s,a);
+ function land(s,a){if(Odchod.restricted(s,a.pid))return fail(Odchod.redirect);if(!s.plots24?.includes(a))return fail('Půda není tvoje.');const n=value(s,a);
   L.change(s,'Pozemek',-n,()=>{s.plots24.splice(s.plots24.indexOf(a),1);E.book(s,'resale',n)});return {price:n}}
  function quote(s,x,mode,buyer){
   const q=lot(s,x);if(q.error)return q;
+  if(!['idle','open'].includes(mode)&&Odchod.restricted(s,x.pid||G.stop(s,x.a)?.pid))return fail(Odchod.redirect);
   const parts=[...q.edges,...q.stops],base=sum(parts,price),condition=sum(parts,a=>price(a)*E.stavba(s,a));
   const profit=sum(q.lines,l=>(l.income-l.spent)/Math.max(1,s.month-l.built));
   const ask=Math.floor(Math.min(base*.85,condition*Math.max(.45,Math.min(1.05,.82+profit*18/base))));
@@ -90,3 +91,5 @@ globalThis.Odprodej=(()=>{
  }
  return {lot,quote,transact,value,land,upkeep,offers,decide};
 })();
+
+if(typeof module!=='undefined'&&module.exports)require('./odchod');

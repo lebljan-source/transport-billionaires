@@ -18,7 +18,9 @@ globalThis.Demand=(()=>{
  // Jedna vážená mřížka pro mapu, nábor cestujících i ostatní obory.
  function cells(s,p){
   const pop=p.pop?E.population(s,p):0;if(!pop)return [];
-  const size=Math.min(3.05,.72+Math.log10(1+pop/18000)*.92),key=p.id+':'+Math.round(size*10);
+  // Mírná odlišnost spádové plochy: herní model, ne údaj o konkrétním městě.
+  const spread=p.id[0]!=='g'?1:p.lat>56?1.09:p.lat<44?.93:1;
+  const size=Math.min(3.05,spread*(.72+Math.log10(1+pop/18000)*.92)),key=p.id+':'+Math.round(size*10);
   let grid=grids.get(key);
   if(!grid){let homes=0,jobs=0,goals=0;grid=[];
    for(let i=-12;i<=12;i++)for(let j=-12;j<=12;j++){
@@ -89,7 +91,7 @@ globalThis.Demand=(()=>{
   const scale=x.size==='M'?1:x.size==='S'?1.13:.86;
   const refuel=1+.012*Math.min(12,Math.ceil(v.km/x.range)-1);
   const risk=1+wear*(100-x.reliability)*.001;
-  return Math.ceil(Market.rules(s).cost*Obsluha.fuel(s,l).mult*(Math.max(72,v.unit*v.km*v.supply*ratio*scale*refuel*risk)/12)*(1+.12*wear*wear)*(E.year(s)>=2070&&v.f==="ship"?.65:1));
+  return Math.ceil((s.robot39?.85:1)*(l.vehicle==='electric'?.78:1)*Market.rules(s).cost*Obsluha.fuel(s,l).mult*(Math.max(72,v.unit*v.km*v.supply*ratio*scale*refuel*risk)/12)*(1+.12*wear*wear)*(E.year(s)>=2070&&v.f==="ship"?.65:1));
  }
  function overlap(s,a,b){if(a.pid!==b.pid)return 0;return Math.max(0,1-Math.max(0,Transport.dist(a,b)-.25)/(radius(s,a.kind)+radius(s,b.kind)))}
  function pair(s,l){

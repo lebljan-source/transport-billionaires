@@ -76,12 +76,14 @@ globalThis.Teleso=(()=>{
    if(!l.edges.length){const via=l.via||[l.a,l.b],marks=l.marks||[0,1];
     for(let i=1;i<via.length;i++){const u=G.stop(b,via[i-1]),v=G.stop(b,via[i]);if(u.pid!==p.id&&v.pid!==p.id)continue;
      const reverse=v.pid===p.id,points=Workshop.approach(reverse?v:u,reverse?u:v);
-     const progress=()=>{const t=(l.t-marks[i-1])/(marks[i]-marks[i-1]);return (reverse?1-t:t)*3};
+     // Délka říčního koryta není přímá vzdálenost od mola.
+     const reach=points.reduce((d,q,k)=>k?d+G.dist(points[k-1],q):0,0);
+     const progress=(pos=l.t)=>{const t=(pos-marks[i-1])/(marks[i]-marks[i-1]);return (reverse?1-t:t)*Math.max(2,l.km*(marks[i]-marks[i-1])/reach)};
      runs.push({owner:b,color:Cesta.barva(b),mark:Cesta.mark(b),l,points,reverse,progress});
     }continue}
    for(const {e,forward,start,total} of useky(b,l))for(const points of parts.get(e)||[]){
     const from=points[0].f??0,to=points.at(-1).f??1;
-    const progress=()=>{const f=(l.t*total-start)/e.km;return ((forward?f:1-f)-from)/(to-from)};
+    const progress=(pos=l.t)=>{const f=(pos*total-start)/e.km;return ((forward?f:1-f)-from)/(to-from)};
     runs.push({owner:b,color:Cesta.barva(b),mark:Cesta.mark(b),l,points,reverse:!forward,progress});
    }
   }

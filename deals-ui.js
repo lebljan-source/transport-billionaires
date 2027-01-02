@@ -6,7 +6,7 @@ globalThis.makeDealsUI=function(api,{add,button,h,p,row,desk,open,save,money,dat
  function watch(b,parent,back,suffix=''){
   const on=s.market.watch.includes(id(b));button(on?'★ Sleduji':'☆ Sledovat','watch21-'+id(b)+suffix,()=>{M.watch(s,id(b));save();back()},parent,on);
  }
- function summary(b,parent){const v=M.metrics(b),color=M.names[id(b)][1];parent.style.borderColor=color;
+ function summary(b,parent){const v=M.metrics(b),color=M.names[id(b)][1];parent.style.borderColor=color;const town=M.homeOf(b);button(Capital40.risk(town)+' ›','firmRisk40-'+id(b),()=>Capital40.article(town),parent);
   add('b',b.holding.name+'   ·   '+M.labels[v.state],parent).style.color=color;
   const grid=add("div","",parent,"grid21");
   for(const [label,value] of [["Čistý majetek",money(v.equity)],["Hotovost",money(b.cash)],["Dluh",money(b.debt)],["Zisk",money(v.profit)],["Trh",pct(v.share)],["Trend",(v.trend>0?"↗ ":v.trend<0?"↘ ":"→ ")+money(v.trend)]]){
@@ -32,10 +32,15 @@ globalThis.makeDealsUI=function(api,{add,button,h,p,row,desk,open,save,money,dat
    button("Zkusit nabídnout "+money(n),"bid21",()=>{if(!M.acquire(s,b,n))reply.textContent="Odmítnuto. Majitel trvá na ceně "+money(q.cost)+"."});}
   if(!q.full)p('Pokladna i úvěr zůstávají prodávajícímu.');
   if(q.reason)p(q.reason);
+  let merge=false;
+  if(q.full&&q.ok){const choice=row(),keep=button('Dceřiná značka','brand41',()=>choose(false),choice,true),join=button('Sloučit do holdingu','merge41',()=>choose(true),choice);
+   function choose(v){merge=v;keep.disabled=!v;join.disabled=v;keep.classList.toggle('active',!v);join.classList.toggle('active',v)}choose(false);
+   p('Společná pokladna v obou případech. Dceřiná značka zachová jméno u převzatých linek.');
+  }
   const r=row();button('Zrušit','cancel19',()=>card(id(b)),r);
   button(q.auction?'Přihodit a koupit':'Koupit','take19',()=>{
-   if(!M.acquire(s,b,q.cost,key)){preview(b,key);return}
-   save();reset();h('Převzato • '+b.holding.name);p('Majetek je v dcerách holdingu. V Konkurenci můžeš přeznačit a sloučit spoje.');
+   if(!M.acquire(s,b,q.cost,key,s,merge)){preview(b,key);return}
+   save();reset();h('Převzato • '+b.holding.name);p(merge?'Linky jsou začleněné přímo do holdingu.':'Majetek je v holdingu. Značky linek spravuješ v Konkurenci.');
    button('Do holdingu','holding21',()=>open(0),desk,true);button('Konkurence','back21',()=>open(6));
   },r,true).disabled=!q.ok;
   h('Co získáš');inventory(b,q.part,add('div','',desk,'rank19'));
@@ -56,7 +61,7 @@ globalThis.makeDealsUI=function(api,{add,button,h,p,row,desk,open,save,money,dat
   button('Dražit • '+money(q.cost),'lot21-'+id(b)+'-'+i,()=>preview(b,key),a)});
  }
  function incoming(){const m=s.market,a=m.incoming;if(!a)return;
-  h('Nabídka na tvůj holding');p(`${M.names[a.id][0]} nabízí ${money(a.cost)} za celou firmu. Přijetí ukončí hru a uloží výsledek.`);
+  h('Nabídka na tvůj holding');p(`${s.market.firms.find(b=>b.market.bot===a.id)?.holding.name} nabízí ${money(a.cost)} za celou firmu. Přijetí ukončí hru a uloží výsledek.`);
   if(m.warning!=null)p(`Pozor, předlužení! Za ${3-(s.month-m.warning)} měs. hrozí nepřátelské převzetí i po odmítnutí. Obnov čisté jmění na nulu.`);
   const r=row();button('Odmítnout','reject21',()=>{M.answer(s,false);save();open(6)},r);button('Prodat…','sell21',()=>{reset();h('Opravdu ukončit hru prodejem?');button('Zrušit','cancelSale21',()=>open(6));button('Prodat za '+money(a.cost),'confirmSale21',()=>{M.answer(s,true);save();open(0)})},r);
  }
@@ -69,27 +74,40 @@ globalThis.makeDealsUI=function(api,{add,button,h,p,row,desk,open,save,money,dat
    button('Prodat vůz • '+money(E.prodej(s,l)),'resell21-'+l.id,()=>{G.remove(s,l);save();open(6)},r).disabled=!!l.damage;
   }
  }
- function list(){const m=s.market,seen=new Set();incoming();
-  const firms=[...m.firms].sort((a,b)=>Number(m.watch.includes(id(b)))-Number(m.watch.includes(id(a)))||E.value(b)-E.value(a));
-  p('Zisk a podíl na tržbách za 12 měsíců. Trend porovnává poslední dvě čtvrtletí. Hvězdička dá zprávám přednost.');
-  if(m.watch.length){const r=row();for(const i of m.watch)button('★ '+M.names[i][0],'star21-'+i,()=>card(i),r)}
-  for(const k of [...H.keys,'empty']){const group=firms.filter(b=>k==='empty'?!M.sectors(b).length:M.sectors(b).includes(k));
-   if(k==='empty'&&!group.length)continue;h(k==='empty'?'Bez provozu':name(k));if(!group.length)p('Zatím bez soupeřů.');
-   for(const b of group){const i=id(b),suffix=seen.has(i)?'-'+k:'';seen.add(i);const box=add('div','',desk,'rank19');summary(b,box);
-    watch(b,box,()=>open(6),suffix);button('Karta firmy','card21-'+i+suffix,()=>card(i),box);button('Koupě','buy19-'+i+suffix,()=>preview(b),box);
-   }
+ function list(){const m=s.market;incoming();
+  h('Dopravci na prodej a k převzetí');
+  if(!m.firms.length)p(s.racing?'Další dopravci přijdou postupně.':'Bez soutěže nejsou na trhu další firmy.');
+  else{
+   const rows=M.listings(s),bar=row();
+   function filter(key,title){const el=add('select','',bar);el.setAttribute('aria-label',title);el.id=key+'41';el.style.minHeight='44px';el.style.maxWidth='100%';el.add(new Option(title,''));
+    for(const v of [...new Set(rows.flatMap(r=>r[key]))].sort((a,b)=>a.localeCompare(b,'cs')))el.add(new Option(v,v));el.onchange=draw;return el}
+   const country=filter('countries','Všechny země'),field=filter('fields','Všechny obory');
+   p('Od nejlevnějších • zisk a podíl za posledních 12 měsíců. Hvězdička zvýrazní zprávy.');
+   if(m.watch.length){const r=row();for(const i of m.watch)button('★ '+m.firms.find(b=>id(b)===i).holding.name,'star21-'+i,()=>card(i),r)}
+   const area=add('div','',desk);
+   function draw(){area.replaceChildren();
+    for(const {b,countries,fields,q} of M.listings(s,country.value,field.value)){
+     const i=id(b),box=add('div','',area,'rank19');summary(b,box);
+     add('div',countries.join(', ')+' • '+(fields.join(', ')||'Bez provozu'),box);
+     add('div',`Linky: ${b.lines.length} · stanice: ${b.stops.length} · stavby a pozemky: ${b.assets.length} · sítě: ${b.holding.links.length}`,box);
+     if(b.market.local)add('div','Místní koncese do roku '+(1910+Math.floor(b.market.since/12)),box);
+     watch(b,box,()=>open(6));button('Karta firmy','card21-'+i,()=>card(i),box);button('Koupě • '+money(q.cost),'buy19-'+i,()=>preview(b),box);
+     if(q.reason)add('small',q.reason,box);
+    }
+    if(!area.childElementCount)add('p','Tady zatím nikdo nepůsobí. Zkus jinou zemi nebo obor.',area);
+   }draw();
   }
   m.auctions.forEach(auction);manage();
  }
  function career(profile,store){h('Síň slávy • toto zařízení');
   Profiles.names.forEach((name,i)=>{try{const t=i===profile?s:store.read(i),m=t.market;
-   const box=add('div','',desk,'rank19');add('b',name+' · '+title(t),box);add('div',`${M.levels[m.difficulty].name}${m.classic?' · původní sazby':''} · rekord ${Ceny.kc(t.record)} · odznaky ${m.badges.length}/${Object.keys(M.badges).length}`,box);
+   const box=add('div','',desk,'rank19');add('b',name+' · '+title(t),box);add('div',`${M.label(t)}${m.classic?' · původní sazby':''} · rekord ${Ceny.kc(t.record)} · odznaky ${m.badges.length}/${Object.keys(M.badges).length}`,box);
   }catch{p(name+' · nelze načíst')}});
   if(s.market.scored){h('Scénáře · nejlepší výsledek');for(const [id,result] of Object.entries(s.market.scored))add('div',Scenare.label({id,result}),desk,result===1?'won':'')}
   h('Odznaky');for(const [id,t] of Object.entries(M.badges)){const won=s.market.badges.includes(id);add('div',(won?'◆ ':'◇ ')+t,desk,won?'won':'')}
   progress();
  }
- function progress(){const m=s.market,n=M.ranks[m.rank+1];h('Hodnost • '+title(s)+' · '+M.levels[m.difficulty].name);p(`Sleva z úroku ${m.rank} % · koupeno ${m.bought} · poraženo ${m.wins}`);
+ function progress(){const m=s.market,n=M.ranks[m.rank+1];h('Hodnost • '+title(s)+' · '+M.label(s));p(`Sleva z úroku ${m.rank} % · koupeno ${m.bought} · poraženo ${m.wins}`);
   if(!n)return;const stats=M.progress(s);p('Další titul: '+n[0]+' • splň vše při uzávěrce (ceny roku 1900).');
   ['Majetek','Zisk za 12 měsíců','Obory','Trh','Vítězství'].forEach((t,i)=>{if(!n[i+1]||i===4&&!s.racing)return;
    const fmt=i<2?Ceny.kc:i===3?pct:String;add('div',`${stats[i]>=n[i+1]?'✓':'○'} ${t}   ${fmt(stats[i])} / ${fmt(n[i+1])}`,desk)});

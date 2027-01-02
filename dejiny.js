@@ -25,7 +25,7 @@ globalThis.Dejiny=(()=>{
  const names={CS:'Československo',PL:'Polsko',DD:'Sasko',GB:'Británie',FR:'Francie',YU:'Jugoslávie',RU:'Sovětské Rusko',CN:'Čína',CU:'Kuba',BG:'Bulharsko',RO:'Rumunsko',HU:'Maďarsko'};
  const facts={1949:'Vznikají Čínská lidová republika a NDR. Ve hře se mění podmínky investic, nikoli všechna vlastnická práva naráz.',1989:'Ve střední a východní Evropě se mění režimy. Ve hře od příštího roku slábnou překážky na hranicích.',1990:'Sjednocení Německa. Spojení přes bývalou hranici získává ve hře více zákazníků.',1991:'Rozpadá se SSSR, začíná rozpad Jugoslávie. Ve hře přechodně klesá přeshraniční poptávka. V Československu se otevírá cesta k restitucím.',1993:'Vzniká Evropská unie. Jednotný trh ve hře usnadňuje obchod mezi členy.',1999:'Euro se začíná používat bezhotovostně. Ve hře roste přeprava mezi prvními členy měnové unie.'};
  const active=s=>(!s.market.classic||s.hra33)&&s.safety.accidents;
- const code=o=>Cykly.country(o?.pid),home=b=>Cykly.country(World.get(Market.names[b.market.bot]?.[3]));
+ const code=o=>Cykly.country(o?.pid),home=b=>b.market.bot==null?'':Cykly.country(Market.homeOf(b));
  const state=b=>b.market.bot!=null&&active(b)&&home(b)==='CS'&&Economy.year(b)>=1948&&Economy.year(b)<1990;
  function applies(e,o){return code(o)===e.code&&(e.kinds.includes(o.kind)||e.kinds.includes('large')&&o.kind==='parcel'&&Land.area(o)>500000)}
  function blocked(s,o){if(!o||!active(s)||state(s)&&code(o)===home(s))return false;
@@ -41,9 +41,7 @@ globalThis.Dejiny=(()=>{
  const owns=(s,k)=>s.stops.some(a=>code(a)===k)||s.assets.some(a=>code(a)===k)||s.depot?.some(a=>code(a.park)===k);
  function news(s,p,put){const y=Economy.year(s),k=Cykly.country(p);
   for(const e of events)if(e.code===k||owns(s,e.code)){
-   if(y===e.year-1||y===e.year-2&&e.code==='CS'&&e.year===1948)put('Hospodářství',`${names[e.code]} · riziko znárodnění ${e.year}`,(e.code==='CS'&&e.year===1948?'Po volbách 1946 se mění politická situace. ':'')+'Herní výhled: '+e.text+(active(s)?' Prodej ohrožený majetek nebo investuj jinde.':' Tvrdé zásahy jsou vypnuté.'),0);
    if(y===e.year)put('Hospodářství',names[e.code]+' · změna vlastnictví',e.text+(active(s)?' Hra: převod vybraného majetku.':' Ve hře bez odebrání.'),0);
-   if(y===e.open&&events.find(x=>x.open===y&&x.code===e.code)===e)put('Hospodářství','Návrat na trh · '+names[e.code],'Herní pravidlo: znovu můžeš stavět v uvolněných oborech.',0);
   }
   if(facts[y])put('Hospodářství',({1949:'Čína a východní Německo',1989:'Proměna hranic',1990:'Sjednocení Německa',1991:'Změny států a restituce',1993:'Evropská unie a jednotný trh',1999:'Společná měna'})[y],facts[y],0);
  }
@@ -67,17 +65,17 @@ globalThis.Dejiny=(()=>{
   const loss=Math.max(0,before-E.value(s)),paid=Math.round(loss*Math.max(e.rate,[.8,.25,.08,0][s.market.difficulty]));
   if(paid)E.book(s,'resale',paid);
   if(e.code==='CS'&&e.year===1948&&loss>paid)s.narok33=Math.round((loss-paid)*.25);
-  G.settle(s);bulletin(s,pid,'Převod majetku · '+names[e.code],`Stanice: ${stops.size}, linky: ${lines.length}, nemovitosti: ${assets.length}. Herní náhrada včetně úlevy za obtížnost: ${Ceny.castka(paid,e.year)}. Majetek mimo zemi zůstává, spojení přes odebranou stanici končí.`);
+  G.settle(s);bulletin(s,pid,'Převod majetku · '+names[e.code],`Stanice: ${stops.size}, linky: ${lines.length}, nemovitosti: ${assets.length}. Herní náhrada včetně úlevy za obtížnost: ${Press.money(Ceny.nominal(paid,e.year))}. Majetek mimo zemi zůstává, spojení přes odebranou stanici končí.`);
  }
  function close(s){if(s.month%12||s.market.classic&&!s.hra33)return;const y=Economy.year(s);
-  if(y===1991&&s.narok33){const n=s.narok33;delete s.narok33;Economy.book(s,'resale',n);bulletin(s,World.get('Praha').id,'Restituce · částečné vyrovnání','Modelová náhrada části hodnoty převzaté v roce 1948: '+Ceny.castka(n,y)+'. Můžeš znovu investovat.')}
+  if(y===1991&&s.narok33){const n=s.narok33;delete s.narok33;Economy.book(s,'resale',n);bulletin(s,World.get('Praha').id,'Restituce · částečné vyrovnání','Modelová náhrada části hodnoty převzaté v roce 1948: '+Press.money(Ceny.nominal(n,y))+'. Můžeš znovu investovat.')}
   if(!active(s))return;
-  if(s.market.bot===0&&y===1948)s.holding.name='Státní · '+Market.names[0][0];
+  if(s.market.bot===0&&!s.market.local&&y===1948)s.holding.name='Státní · '+Market.names[0][0];
   for(const e of events)if(y===e.year&&owns(s,e.code)){
    if(state(s)&&home(s)===e.code){s.holding.name='Státní · '+Market.names[s.market.bot][0];continue}
    transfer(s,e);
   }
-  if(y===1990&&s.market.bot===0)s.holding.name=Market.names[0][0];
+  if(y===1990&&s.market.bot===0&&!s.market.local)s.holding.name=Market.names[0][0];
  }
  return {events,news,transfer,close,blocked,state,refuse};
 })();

@@ -3,6 +3,7 @@ globalThis.makeSafetyPanel=function(api,{row,h,p,money,action,button,office,save
  const s=api.game,G=Transport,S=Safety;
  return function panel(){const a=s.safety;
   h('Pověst '+a.reputation+' % · ochrana '+money(S.premium(s))+' měsíčně');
+  p('Odškodnění z vlastních peněz letos: '+money(s.annual.compensation)+'. V bilanci je oddělené od ostatního provozu.');
   for(const c of a.cases){const place=G.place(c.pid);h(S.names[c.k]+' · '+place.name);
    p('Plnění celkem '+money(c.cover)+' · zaplacené odškodné po plnění '+money(c.compensation)+'. '+(c.loss?'Oprava zahrnuje náhradu ztraceného vozu.':''));
    const r=row();action('Opravit · '+money(c.due),'repair'+c.num,()=>S.repair(s,c),r,Holding.free(s)<c.due);
@@ -11,6 +12,7 @@ globalThis.makeSafetyPanel=function(api,{row,h,p,money,action,button,office,save
   for(const [id,v] of Object.entries(a.effects))if(v.until>s.month)p(`${G.place(id).name} · omezená poptávka a sklizeň ještě ${v.until-s.month} měs.`);
   function toggle(k,name){const b=row();action(name+' · '+(a[k]?'ano':'ne'),'safe-'+k,()=>{a[k]=!a[k];if(k==='accidents'){Valky.toggle(s)}},b)}
   toggle('accidents','Nehody, války a zásahy do majetku');
+  toggle('hideVictims','Dětské čtení · skrýt údaje o obětech');
   h('Pojištění · hradí 80 %, při válce 25 % škod na stavbách');
   toggle('vehicles','Vozidla');toggle('property','Stavby a sítě');toggle('liability','Odpovědnost');toggle('resilient','Odolnější stavby');
   h('Údržba všech vozidel');const r=row();['Úsporná','Běžná','Důkladná'].forEach((t,i)=>action(t,'care'+i,()=>{a.maintenance=i},r,a.maintenance===i));

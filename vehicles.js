@@ -122,12 +122,14 @@ globalThis.makeVehicle=function(scene,{l,points,reverse,progress,color,mark=0},k
   for(let i=0;i<5;i++){const puff=smoke.clone();root.add(puff);moving.push(t=>{const f=(i/5+t*.23)%1;puff.position.set(f*.084,.05+f*.23,0);puff.scale.setScalar(.012+.048*f)})}
  }
  return time=>{
-  const t=rescue?.5:progress?progress():(reverse?1-l.t:l.t)*(l.external?3:1),dir=(reverse?-1:1)*l.dir;
+  const a=l.km?Pohyb.state(l):l;
+  const t=rescue?.5:progress?progress(a.t):(reverse?1-a.t:a.t),dir=(reverse?-1:1)*a.dir;
   if(rescue)pose(rescue,size*t,dir);
   const tail=units.at(-1).offset,spacing=Math.min(1,(size+.26)/(tail||1));
   for(const {offset,root} of units){
-   const front=dir===1?tail*spacing-.14:.14,back=dir===1?size-.14:size-tail*spacing+.14;
-   const d=train?Math.max(front,Math.min(back,size*t))-offset*spacing*dir:size*t-offset*dir;
+   // Poloha jednotlivých vozů nezávisí na obrácení směru v konečné.
+   const pad=Math.max(0,(tail*spacing-.26)/2);
+   const d=(train||coupled)?pad+(size-2*pad)*t+(tail/2-offset)*spacing:size*t;
    if(t>1||t<0)root.visible=false;else pose(root,d,dir);
   }
   for(const update of moving)update(time);const engine=units[0].root;

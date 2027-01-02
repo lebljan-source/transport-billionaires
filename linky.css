@@ -18,3 +18,7 @@
 .panel24 small{color:#b4cad8;display:block;margin:6px 0;font-size:14px}.panel24 input[type=checkbox]{width:22px;height:22px;vertical-align:middle;accent-color:var(--mint)}
 @media(max-width:540px){.panel24 section,.panel24 header{padding:10px 12px}.panel24 .node24{font-size:13px;gap:3px}.panel24 button{padding:8px}.panel24 .bar24 select{flex-basis:100%}#dispatch article .row{flex-wrap:wrap}}
 select[id^="pick31-"]{display:block;width:100%;max-width:100%;min-width:0;min-height:44px;margin:6px 0;text-overflow:ellipsis}
+
+.panel24 button[aria-pressed=true]{color:#102739;background:var(--mint)}.panel24 .pic39{font-size:30px;margin:0 10px}.panel24 .bar24 select{max-width:100%;min-width:0}.panel24 label:has(input){cursor:pointer;min-height:44px;display:flex;align-items:center}.panel24 label input[type=checkbox]{width:22px;height:22px;flex-shrink:0}.panel24 .route24{color:var(--mint)}
+
+@media(max-width:650px){.panel24 .tabs39{flex-wrap:nowrap;overflow-x:auto;padding-block:4px}.panel24 .tabs39 button{white-space:nowrap;flex-shrink:0}.panel24 section{padding:6px 12px}.panel24 .bar24{margin-block:5px}.panel24 summary{line-height:44px}.panel24 .box24{padding:10px}}

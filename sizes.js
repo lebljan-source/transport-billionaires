@@ -43,6 +43,7 @@ globalThis.Sizes=(()=>{
  const requirements={air:['Velké letiště s dráhou 3 200 m',36000],sea:['Hluboký přístav (14 m)',14800],rail:['Dlouhé nástupiště (240 m)',4600],road:['Zpevněná silnice a rampa',900]};
  function needs(s,a,b,r,x){
   if(!x||x.year>E.year(s))return {error:'Tato velikost ještě není dostupná.'};
+  if(x.id==='electric'&&Zazemi.wire(s,r).cost!==0)return {error:'Nejdřív elektrifikuj celou trať.'};
   const [name,base]=requirements[a.kind],items=[];
   if(x.size==='L'&&x.f!=='bus'&&x.f!=='tram'){
    items.push(...(r.via?r.via.map(id=>Transport.stop(s,id)):[a,b]).filter(t=>!t.expanded));

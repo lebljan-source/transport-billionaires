@@ -21,6 +21,7 @@ globalThis.Valky=(()=>{
   const inside=d=>c.boxes.some(([a,b,m,n])=>x>=a-d&&x<=b+d&&y>=m-d&&y<=n+d);
   if(!inside(0))return inside(5)?1:0;
   // Švýcarsko, Švédsko a Pyrenejský poloostrov mimo jádro světových válek.
+  if(c.name.includes('světová')&&p.eu)return ['CH','SE','PT','ES','IE'].includes(Evropa.state(p,c.start))?1:2;
   if(c.name.includes('světová')&&(x>=5.9&&x<10.5&&y>45.8&&y<47.85||x<3.3&&y<43.6&&y>36||x>11&&x<20&&y>55.3))return 1;
   return 2;
  }
@@ -79,7 +80,7 @@ globalThis.Valky=(()=>{
    if(prev&&live(prev)!==live(z))return 'Hranice pásma uzavřena';prev=z;
   }return '';
  }
- function ration(s,l){return s.safety.accidents&&active(s)&&live(route(s,l))?1-.19*scale(s):1}
+ function ration(s,l){return s.safety.accidents&&active(s)&&live(route(s,l))?1-.19*scale(s)-(l.cargo===Transport.people?.39:0):1}
  // Stojící vůz nespaluje palivo. Za méně vypravených jízd neúčtujeme celý výkon.
  function operating(s,l){if(!active(s)||!s.safety.accidents)return 1;
   if(restriction(s,l))return .55;return .35+.65*ration(s,l);
@@ -90,7 +91,7 @@ globalThis.Valky=(()=>{
     if(!live(z)||Economy.year(s)!==z.c.start)continue;
     const n=Math.ceil(scale(s)*3),pay=Math.max(1,Math.round(Economy.running(s,l)*n*1.25));
     l.draftUntil=s.month+n;Economy.book(s,'sales',pay);
-    Press.publish(s,{month:s.month,pid:ends(s,l).find(id=>live(at(s,id))),tag:'Doprava',headline:'Rekvizice · linka '+l.id,text:`Stát dočasně přebírá vozidlo. Náhrada ${Ceny.castka(pay,Economy.year(s))} připsána. Linka se sama vrátí do provozu v ${n+1}/${Economy.year(s)}.`,action:-1});break;
+    Press.publish(s,{month:s.month,pid:ends(s,l).find(id=>live(at(s,id))),tag:'Doprava',headline:'Rekvizice · linka '+l.id,text:`Stát dočasně přebírá vozidlo. Náhrada ${Press.money(Ceny.nominal(pay,Economy.year(s)))} připsána. Linka se sama vrátí do provozu v ${n+1}/${Economy.year(s)}.`,action:-1});break;
    }
   }
   if(Safety.roll(s,0,323)>.025*Safety.rate(s))return;
@@ -100,5 +101,5 @@ globalThis.Valky=(()=>{
  function toggle(s){for(const t of [s,...s.market.firms]){t.safety.accidents=s.safety.accidents;
   if(!s.safety.accidents)for(const l of t.lines){delete l.draftUntil;delete l.deliveryUntil}
  }delete s.press.offerMonth;Zakazky.list(s)}
- return {calendar,scale,active,zone,at,route,live,land,demand,fuel,pressure,report,used,held,delay,order,restriction,ration,operating,close,toggle};
+ return {calendar,area,scale,active,zone,at,route,live,land,demand,fuel,pressure,report,used,held,delay,order,restriction,ration,operating,close,toggle};
 })();

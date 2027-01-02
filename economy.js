@@ -33,7 +33,7 @@ globalThis.Economy=(()=>{
   return id!=='tube'||a.pid!==b.pid;
  }
  if(typeof module!=='undefined'&&module.exports){require('./realty');require('./holding')}
- const empty=()=>({sales:0,run:0,tax:0,interest:0,investment:0,credit:0,rent:0,retail:0,upkeep:0,resale:0});
+ const empty=()=>({sales:0,run:0,compensation:0,tax:0,interest:0,investment:0,credit:0,rent:0,retail:0,upkeep:0,resale:0});
  const init=()=>({towns:{},industry:{},staleCeny:1900,press:Press.init(),safety:Safety.init(),holding:Holding.init(),month:0,debt:0,book:empty(),annual:empty(),past:[],years:[],growth:{},service:{},racing:false,rivals:[{cash:250000,hubs:[]},{cash:250000,hubs:[]}],port:null,record:250000});
  function book(s,key,n){s.book[key]+=n;s.annual[key]+=n;s.cash+=['sales','credit','rent','retail','resale'].includes(key)?n:-n}
  const operating=b=>b.sales+b.rent+b.retail-b.run-b.upkeep-b.interest-(b.tax||0);
@@ -46,7 +46,7 @@ globalThis.Economy=(()=>{
  function running(s,l){if(l.base)return Demand.running(s,l);const v=l.vehicle,worn=Math.min(3,age(s,l)/life(v));
   return Math.ceil((v==='bus'?3600:fleet[v][4])*(v==='tube'?.009:.004)*(1+worn*worn)*(year(s)>=2070&&family[v]==='ship'?.65:1))}
  function renew(s,l){const n=Sizes.current(l).price;if(l.damage||Valky.held(s,l)||!s.lines.includes(l)||!Holding.allowed(s,"transit",n)||!age(s,l))return false;
-  Holding.debit(s,'transit',n);book(s,'investment',n);delete l.surplus;l.born=s.month;Valky.order(s,l);l.duration=l.base;return true}
+  Holding.debit(s,'transit',n);book(s,'investment',n);delete l.surplus;l.made=l.born=s.month;l.log39=[[l.income,l.spent]];Valky.order(s,l);l.duration=l.base;return true}
  // Dopravní stavby: za 60 let odepsat až na 20 %, na zemi zůstává pozemek.
  const stavba=(s,a)=>Math.max(.2,.8-(s.month-a.built)/1200);
  const prodej=(s,l)=>l.wreck?0:Math.round(Sizes.current(l).price*Math.min(l.surplus?.45:1,Math.max(.05,.9-age(s,l)*Market.rules(s).wear/Sizes.current(l).life*.8)));
@@ -77,14 +77,14 @@ globalThis.Economy=(()=>{
   for(const a of s.stops)book(s,"run",a.idle?Odprodej.upkeep(a):Demand.fixed(s,a));
   for(const e of s.edges)if(e.idle)book(s,'run',Odprodej.upkeep(e));
   for(const l of s.lines){const cost=l.wreck?0:Math.ceil(running(s,l)*Valky.operating(s,l)*(s.safety.maintenance===0?.9:1));l.spent+=cost;book(s,'run',cost)}
-  Depo.close(s);Obnova.close(s);
+  Depo.close(s);Zazemi.close(s);Obnova.close(s);
   book(s,'interest',Math.ceil(s.debt*Market.interest(s)));Market.settle(s);Holding.close(s,network);s.past.unshift(s.book);s.past.length=Math.min(12,s.past.length);s.book=empty();
   for(const [id,n] of Object.entries(s.service)){const p=Transport.place(id),d=district(s,p);
    s.growth[id]=Math.min(p.pop*2,(s.growth[id]||0)+Math.ceil(Math.min(n*2,base(s,p)*.001)));if(d!==district(s,p))s.version++}
   Mesto.close(s);s.service={};s.month++;
   if(s.month%12===0){s.years.unshift(s.annual);s.annual=empty()}
   for(const l of s.lines)l.duration=l.base*(1+Math.min(1.5,Math.max(0,age(s,l)*Market.rules(s).wear/Sizes.current(l).life-1)*.5));
-  if(old!==era(s))s.version++;Market.notice(s);Market.turn(s);Zakazky.close(s);Press.close(s);Valky.close(s);Dejiny.close(s);Market.review(s);Scenare.review(s);Vyvoj.close(s);
+  if(old!==era(s))s.version++;Market.notice(s);Market.turn(s);Zakazky.close(s);Press.close(s);Riziko.close(s);Valky.close(s);Dejiny.close(s);Odchod.close(s);Market.review(s);Scenare.review(s);Vyvoj.close(s);
  }
  return {region,transportValue,stavba,prodej,wages,MONTH,END,launchCost,targets,eras,year,era,fleet,family,since,classes,allowed,init,book,operating,net,loan,age,life,running,renew,value,population,district,space,supply,share,close};
 })();

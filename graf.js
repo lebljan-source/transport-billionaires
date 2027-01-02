@@ -23,6 +23,6 @@ globalThis.showChart=function(s,{desk,office,h,p,button,add,row},k=1,nominal=fal
   const [m,v]=points.at(-1);g.beginPath();g.arc(x(m),y(v),4,0,2*Math.PI);g.fill();
  });
  h('Pořadí dnes · '+labels[k-1]);
- ranks.forEach(({b,value},i)=>{const a=add('div','',desk,'rank19');add('b',`${i+1}. ${b.holding.name}${b===s?' · ty':''}`,a).style.color=names[b===s?0:b.market.bot+1];add('div',fmt(value)+(b.market.goal?' · '+Scenare.label(b.market.goal):''),a)});
+ ranks.forEach(({b,value},i)=>{const a=add('div','',desk,'rank19');add('b',`${i+1}. ${b.holding.name}${b===s?' · ty':''}`,a).style.color=names[b===s?0:b.market.bot+1];add('div',fmt(value)+(b.response40?' · '+b.response40:'')+(b.market.goal?' · '+Scenare.label(b.market.goal):''),a)});
  p('Body za uzavřené roky a dnešek. Čárkovaně: neúplný rok. Tržby, provozní zisk a dodané jednotky se načítají od ledna. U starší hry začne křivka po první roční uzávěrce.');
 };

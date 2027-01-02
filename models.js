@@ -35,7 +35,7 @@ globalThis.makeModels=function*(scene,p,season,clock,clear,quality){
   const choose=a=>a[Math.floor(people()*a.length)],coat=choose(['#087798','#c44423','#31324a','#147055','#f1ad32','#fae2ad','#982d48']);
   const skin=choose(['#eaa478','#a16842','#f3be8a']),hat=choose([metal,'#ffdea4','#673c28']);
   const parts=[[.006,.015,.008,metal],[.006,.015,.008,metal],[.015,.019,.023,coat],[.011,.011,.036,skin],[.015,.004,.042,hat]];
-  walkers.push({x,z,l,phase,parts,level,vertical,dx,dz,speed:.025+.023*people()})
+  walkers.push({x,z,l,phase,parts,level,vertical,dx,dz,speed:Math.min(.025+.023*people(),.017/l)})
  }
  function pitCarts(){
   for(let i=0;i<34;i++)box(-1.16+i*.061,.022,.59,.017,.007,.13,'#503a2e');

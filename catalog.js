@@ -32,7 +32,7 @@ globalThis.makeCatalog=function(s,ui){
  }
  $('cargo').onchange=()=>{manual=$('cargo').value?'single':null;quote()};
  function mode(l){
-  swap=l;manual=null;signature='';key='M';filter.value='';cars.value='4';
+  swap=l;ui.lock(!!l);manual=null;signature='';key='M';filter.value='';cars.value='4';
   for(const id of ['from','to','vehicle','cargo','frequency','tariff'])$(id).disabled=!!l;
   $('cancel18').hidden=!l;$('swap18').textContent=l?'Výměna na lince '+l.id:'';
  }
@@ -42,7 +42,7 @@ globalThis.makeCatalog=function(s,ui){
   fill('cargo',[[l.cargo,l.cargo]],l.cargo);$('frequency').value=l.frequency||1;$('tariff').value=l.tariff||1;
   key=l.size==='M'?'S':'M';quote();$('dispatch').scrollTop=0;
  }
- function reset(){mode(null);ui.destinations()}
+ function reset(){mode(null);ui.restart()}
  $('cancel18').onclick=reset;filter.onchange=()=>{key=filter.value||key;quote()};cars.onchange=()=>{key='L';quote()};
  function quote(){
   const a=from(),b=to(),v=vehicle(),r=swap||G.route(s,a,b),c=cargo(),y=E.year(s),q=$('quote');
@@ -69,7 +69,7 @@ globalThis.makeCatalog=function(s,ui){
    const draft=Z.setup({...route},r,x),weights=manual&&manual!=='single'?Object.values(manual):null;
    const mix=!swap&&opts.length>1&&!x.locked?(manual==='single'?{[c]:M.units(x)}:weights?Object.fromEntries(Object.keys(manual).map((k,i)=>[k,M.split(M.units(x),weights)[i]])):M.suggestion(s,draft,opts)):null;
    const plan=Z.needs(s,a,b,r,x),order={mix,vehicle:v,a:a.id,b:b.id,size:x.size,cars:x.cars,cargo:c,upgrade:!!plan.cost,replace:swap?.id,...policy()};
-   const d=x.locked?null:Demand.forecast(s,null,order),net=d?d.paid-d.cost:-Infinity;
+   const d=x.locked||plan.error?null:Demand.forecast(s,null,order),net=d?d.paid-d.cost:-Infinity;
    return {x,draft,mix,plan,d,net,price:x.price+(swap?0:r.fee)-old};
   });
   const best=rows.filter(t=>!t.x.locked).reduce((a,b)=>a.net>=b.net?a:b),shown=rows.filter(t=>!filter.value||t.x.size===filter.value);
@@ -94,7 +94,9 @@ globalThis.makeCatalog=function(s,ui){
   if(d)q.textContent+=`\nProvoz vozu ${money(d.monthly)}/měs. (mzdy ${money(Math.round(d.monthly*.35))}) · ${d.count.toLocaleString('cs-CZ')} ${chosen.mix?'jednotek':c===G.people?'cest':c===G.mail?'zásilek':'t'}/rok · tržby ${money(d.paid)} · se stanicemi náklady ${money(d.cost)} · ${d.reason}`;
   else q.textContent+='\nPočkej na vyložení ve stanici.';
   if(swap)q.textContent+=`\nVýkup starého stroje ${money(old)} · ${price<0?'vrátíme':'doplatek'} ${money(Math.abs(price))}`;
-  if(plan.cost){expand.hidden=false;expand.textContent=plan.name+' · rozšířit za '+money(plan.cost);expand.disabled=!Holding.allowed(s,'transit',plan.cost);q.textContent+='\nNejprve rozšiř trasu. Celkem s vozidlem: '+money(price+plan.cost)}
+  if(plan.error){q.textContent=plan.error;const z=Zazemi.wire(s,r);if(z.cost){expand.hidden=false;expand.textContent='Elektrifikovat za '+money(z.cost);expand.disabled=!Holding.allowed(s,'transit',z.cost)}else if(z.error)q.textContent=z.error;return}
+  if(!swap&&!a.yard)q.textContent+=' · v ceně i zázemí u výchozí stanice';
+  if(plan.cost){expand.hidden=false;expand.textContent=plan.name+' · stupeň 2 · rozšířit '+(plan.items.filter(i=>!i.points).length===2?'oba konce':'trasu')+' za '+money(plan.cost);expand.disabled=!Holding.allowed(s,'transit',plan.cost);q.textContent+='\nNejprve rozšiř trasu. Celkem s vozidlem: '+money(price+plan.cost)}
   const enough=Holding.allowed(s,'transit',price),same=swap&&swap.vehicle===v&&swap.size===x.size&&swap.cars===x.cars;
   const used=!swap&&Valky.used(s,a,b,x);
   if(used){second.hidden=false;second.textContent=`Ojetiny · po armádě · ${used.age} let · vybrat za ${money(used.price+r.fee)}`;
@@ -107,7 +109,7 @@ globalThis.makeCatalog=function(s,ui){
   go.disabled=!d||!enough||!!plan.cost||!!same;
   go.textContent=same?'Stejná velikost':!enough?'Chybí peníze':swap?'Potvrdit výměnu':'Vypravit za '+money(price);
  }
- expand.onclick=()=>{const {x}=chosen,r=G.expand(s,x.id,from().id,to().id,x.size,x.cars,swap);if(r.error)$('quote').textContent=r.error;else quote()};
+ expand.onclick=()=>{if(chosen.plan.error){const q=Zazemi.wire(s,swap||G.route(s,from(),to()),true);if(q.error)$('quote').textContent=q.error;else quote();return}const {x}=chosen,r=G.expand(s,x.id,from().id,to().id,x.size,x.cars,swap);if(r.error)$('quote').textContent=r.error;else quote()};
  go.onclick=()=>{const {x}=chosen,l=swap?G.replace(s,swap,x.size,x.cars,x.id):G.launch(s,x.id,from().id,to().id,cargo(),x.size,x.cars,chosen.second);
   if(l.error){$('quote').textContent=l.error;return}if(!swap){Object.assign(l,policy());if(chosen.mix)M.assign(s,l,chosen.mix)}$('dispatch').close()};
  return {editor,change,reset,quote,mode,active:()=>swap};

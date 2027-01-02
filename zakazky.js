@@ -47,8 +47,8 @@ globalThis.Zakazky=(()=>{
  }
  function finish(t,j,ok){const s=root(t),amount=ok?prize(j):prize(j)/10;
   s.press.jobs.splice(s.press.jobs.indexOf(j),1);Economy.book(t,ok?'sales':'run',amount);
-  Press.publish(s,{month:s.month,pid:j.pid,tag:'Zakázky',headline:(ok?'Splněno':'Po termínu')+' · '+Transport.place(j.pid).name,
-   text:`${t.holding.name} · ${label(j)} · ${ok?'odměna':'pokuta'} ${Ceny.castka(amount,Economy.year(t))}.`,action:1});
+  Press.publish(s,{rival:t!==s,month:s.month,pid:j.pid,tag:'Zakázky',headline:(ok?'Splněno':'Po termínu')+' · '+Transport.place(j.pid).name,
+   text:`${t.holding.name} · ${label(j)} · ${ok?'odměna':'pokuta'} ${Press.money(Ceny.nominal(amount,Economy.year(t)))}.`,action:1});
  }
  function delivery(t,pid,cargo,n){const j=root(t).press.jobs?.find(x=>x.owner===owner(t)&&x.pid===pid&&x.cargo===cargo);
   if(j&&(!j.state||t.safety.accidents)&&t.month<j.due&&(j.n+=n)>=target(j))finish(t,j,true);
@@ -68,7 +68,7 @@ globalThis.Zakazky=(()=>{
    }
    for(const l of b.lines)if(l.held>=Economy.MONTH){l.full=false;l.held=0}
    const j=s.press.jobs.find(x=>x.owner==null&&(s.month>x.from||x.declined)&&x.due-s.month>=5&&b.lines.some(l=>Smes.serves(l,x.cargo)&&Transport.stop(b,l.a).pid===x.pid&&!Safety.blocked(b,l)));
-   if(j&&take(b,j))Press.publish(s,{pid:j.pid,month:s.month,tag:'Zakázky',headline:Transport.place(j.pid).name+' vybírá dopravce',text:`Zakázku na přepravu (${label(j)}) získává ${b.holding.name}.`,action:0});
+   if(j&&take(b,j))Press.publish(s,{rival:true,pid:j.pid,month:s.month,tag:'Zakázky',headline:Transport.place(j.pid).name+' vybírá dopravce',text:`Zakázku na přepravu (${label(j)}) získává ${b.holding.name}.`,action:0});
   }
  }
  function validate(s,check,int,arr){check(s.press.offerMonth===undefined||int(s.press.offerMonth,s.month));const a=s.press.jobs;if(a===undefined)return;

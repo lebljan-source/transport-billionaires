@@ -20,12 +20,14 @@ globalThis.Poloha=(()=>{
   else next=G.plan(s,p,a.kind,at);
   if(!next.stops)return next;
   const b=next.stops[r.stops.indexOf(a)];if(!b||next.stops.length!==r.stops.length)return {error:'Překrýváš jinou stanici.'};
+  if(a.tramStop)b.tramStop=true;
   const error=N.collision(s,p,{...b,dir});return error?{error}:next;
  }
  function rebuild(s,old,q=old){
   const G=Transport,p=G.place(old.pid),rest={...s,stops:s.stops.filter(t=>t!==old),edges:s.edges.filter(e=>e.a!==old.id&&e.b!==old.id)};
   const trial=G.plan(rest,p,old.kind,q);if(!trial.stops)return trial;
   const a=trial.stops[0],error=N.collision(s,p,{...a,dir:q.dir??a.dir});if(error)return {error};
+  for(let n=2;n<=Stanice.level(old);n++){const error=Stanice.conflict(s,{...a,id:old.id},n);if(error)return {error}}
   let works=0;const changed=[];
   for(const e of s.edges)if(e.a===old.id||e.b===old.id){
    const x=e.a===old.id?a:G.stop(s,e.a),y=e.b===old.id?a:G.stop(s,e.b);

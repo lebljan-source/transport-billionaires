@@ -4,7 +4,7 @@
 globalThis.mapGestures=function(canvas,api,actions){
  // Dotyk na mapě nesmí syntetickým kliknutím potvrdit ani zrušit právě otevřený návrh.
  let fromMap=false;
- addEventListener("pointerdown",e=>{fromMap=e.target===canvas&&e.pointerType!=="mouse"},true);
+ addEventListener("pointerdown",e=>{fromMap=(e.target===canvas||!!e.target.closest('.pin'))&&e.pointerType!=="mouse"},true);
  const down=canvas.onpointerdown,move=canvas.onpointermove,up=canvas.onpointerup;
  const contacts=new Map();let quiet=0,blocked=false;
  const cool=()=>{quiet=performance.now()+180};
@@ -42,14 +42,14 @@ globalThis.mapGestures=function(canvas,api,actions){
   if(!a.map){if(!tap&&e.target.closest('#estimate,#builder,#results'))blocked=true;return}
   const hit=document.elementFromPoint(e.clientX,e.clientY);
   if(!api.stable||!(hit===canvas||hit?.closest('.pin'))){actions.stop();return}
-  if(tap&&a.intent==='pin'){a.pin.choose?.(e.pointerType);return}
+  if(tap&&a.intent==='pin'){a.pin.choose?.(e.pointerType,e);return}
   if(!a.pin&&a.intent&&(tap||a.drag&&a.intent==='draw'))actions.end(e,tap);
   else actions.stop();
  }
  for(const name of ['pointerup','pointercancel','lostpointercapture'])addEventListener(name,finish,true);
  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=null;
  addEventListener('click',e=>{
-  if(e.detail&&(blocked||e.target.closest('.pin')||fromMap&&e.target.closest('#estimate'))){e.preventDefault();e.stopImmediatePropagation()}
+  if(e.detail&&(blocked||e.target.closest('.pin')||fromMap&&e.target.closest('#estimate,#dispatch,#choice37,#pick37,#stanice38'))){e.preventDefault();e.stopImmediatePropagation()}
  },true);
  addEventListener('wheel',e=>{if(contacts.size||e.target===canvas||e.target.closest('.pin'))invalidate()},true);
  addEventListener('blur',()=>{for(const pointerId of contacts.keys())up({pointerId});contacts.clear();invalidate()});

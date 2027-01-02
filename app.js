@@ -36,23 +36,26 @@ async function start(){
   basis.east.set(-Math.sin(b),0,-Math.cos(b));basis.south.crossVectors(basis.east,basis.up);return basis;
  }
  const basis=axes(view),back=new V(),target=new V(),projected=new V();
- const pins=[get('Praha'),...places.filter(p=>p.name!=='Praha')].map(p=>({p,n:axes(p).up,el:null}));
+ const pins=[get('Praha'),...World.original.filter(p=>p.name!=='Praha'),...Evropa.large].map(p=>({p,n:axes(p).up,el:null}));
+ let extra=[],cell='';
  const used=Array.from({length:16},()=>({x:0,y:0,b:0}));
  let labelKey=false,w=0,h=0,lat,lon,yaw,tiltAt,dAt,atlasYear=1900;
  function labels(){
-  const y=Economy.year(api.game);
-  if(view.d>19&&atlasYear!==y){planet.relight(y);atlasYear=y;labelKey=false}
+  const year=Economy.year(api.game);
+  if(view.d>19&&atlasYear!==year){planet.relight(year);atlasYear=year;labelKey=false}
   if(labelKey&&w===innerWidth&&h===innerHeight&&lat===view.lat&&lon===view.lon&&yaw===view.yaw&&tiltAt===view.tilt&&dAt===view.d)return;
   w=innerWidth;h=innerHeight;lat=view.lat;lon=view.lon;yaw=view.yaw;tiltAt=view.tilt;dAt=view.d;labelKey=true;
   let count=0;
-  for(const pin of pins){const {p,n}=pin;
+  const range=view.d>19&&view.d<900,zone=range?Math.floor(view.lat*3)+':'+Math.floor(view.lon*3)+':'+Math.ceil(view.d/100):'';
+  if(cell!==zone){cell=zone;for(const pin of extra)pin.el?.remove();extra=range?Evropa.nearby(view,Math.ceil(view.d/100)*150).filter(p=>p.pop<250000&&p.pop>=Math.max(0,(view.d-145)*260)).sort((a,b)=>b.pop-a.pop).map(p=>({p,n:axes(p).up,el:null})):[]}
+  for(const pin of extra.length?pins.concat(extra):pins){const {p,n}=pin;
    let show=view.d>19&&count<(view.d>8500?7:16)&&n.dot(camera.position)>R+Math.min(700,view.d*.08)&&(!(!p.pop&&view.d>4200))&&(!p.pop||Chronicle.population(p,atlasYear)>(view.d<4000||p.name==='Praha'?0:atlasYear<1950?1200000:4500000));
-   let x,y,b;
-   if(show){const q=projected.copy(n).multiplyScalar(R).project(camera);x=(q.x+1)*w/2;y=(1-q.y)*h/2;b=x+29+p.name.length*8.6;
+   let x,y,b,display;
+   if(show){display=Evropa.name(p,year);const q=projected.copy(n).multiplyScalar(R).project(camera);x=(q.x+1)*w/2;y=(1-q.y)*h/2;b=x+29+display.length*8.6;
     show=q.z<1&&x>18&&b<w-18&&y>(w<=820?175:w<=1300?139:109)&&y<h-(w<610?170:118)&&!(b>w-100&&Math.abs(y-h*.5)<100);
     for(let i=0;show&&i<count;i++){const a=used[i];if(Math.abs(y-a.y)<(view.d>8500?59:36)&&x<a.b+24&&b>a.x-24)show=false}}
-   if(show){const a=used[count++];a.x=x;a.y=y;a.b=b;if(!pin.el){const e=document.createElement('button');e.dataset.city=p.id;e.className='pin'+(p.pop?'':' ind')+(p.name==='Praha'?' fav':'');e.textContent=p.name;e.choose=type=>{if(!ops.city(p,type))fly(p)};e.onclick=ev=>e.choose(ev.pointerType);pin.el=e;$('pins').append(e)}
-    pin.el.style.left=x+'px';pin.el.style.top=y+'px';
+   if(show){const a=used[count++];a.x=x;a.y=y;a.b=b;if(!pin.el){const e=document.createElement('button');e.dataset.city=p.id;e.className='pin'+(p.pop?'':' ind')+(p.name==='Praha'?' fav':'');e.textContent=display;e.choose=(type,event)=>{if(!ops.pin(event)&&!ops.city(p,type))fly(p)};e.onclick=ev=>e.choose(ev.pointerType);pin.el=e;$('pins').append(e)}
+    if(pin.el.textContent!==display)pin.el.textContent=display;pin.el.style.left=x+'px';pin.el.style.top=y+'px';
    }else if(pin.el){pin.el.remove();pin.el=null}
   }
  }
@@ -64,7 +67,7 @@ async function start(){
  }
  function cancel(){if(flight){Object.assign(goal,{...view,night:goal.night});flight=null}}
  function zoom(mult){cancel();goal.d=clamp(goal.d*mult,.54,homeDist()*1.23);mode='';
-  if(goal.d<100&&!selected){let nearest=Infinity;for(const p of places){let l=distance(goal,p);if(l<nearest){nearest=l;if(l<Math.min(24,goal.d*.4))selected=p}}
+  if(goal.d<100&&!selected){let nearest=Infinity;for(const p of World.original.concat(Evropa.nearby(goal,30))){if(Evropa.start(p)>Economy.year(api.game))continue;let l=distance(goal,p);if(l<nearest){nearest=l;if(l<Math.min(24,goal.d*.4))selected=p}}
    if(selected){goal.lat=selected.lat;goal.lon=selected.lon}}
  }
  $('home').onclick=$('brand').onclick=()=>fly({lat:28,lon:24},homeDist(),'home');$('europe').onclick=()=>fly({lat:49,lon:12},4670,'europe');$('prague').onclick=()=>fly(get('Praha'));$('works').onclick=()=>fly(get('Slezsko'));
@@ -73,9 +76,9 @@ async function start(){
  $('sun').onclick=()=>{goal.night=1-goal.night;$('sun').innerHTML=goal.night?'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>':moon};
  $('season').onclick=()=>{$('season').textContent=['Jaro','Léto','Podzim','Zima'][season=(season+1)%4]};
  const input=document.querySelector('input'),fold=s=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
- function search(){const str=fold(input.value.trim()),r=$('results');r.replaceChildren();let matches=places.filter(p=>fold(p.name+' '+p.kind).includes(str));
+ function search(){const str=fold(input.value.trim()),r=$('results');r.replaceChildren();const year=Economy.year(api.game);let matches=str?places.filter(p=>Evropa.start(p)<=year&&(p.search34??=fold([p.name,p.kind,p.eu?.n,EU34.alias[p.id],...(Evropa.timeline[p.id]||[])].join(' '))).includes(str)).sort((a,b)=>Number(fold(b.name)===str)-Number(fold(a.name)===str)):[];
   if(!str)matches=['Praha','Brno','Kiruna','Rotterdam','Sydney','Tokio','New York','Texas','Káhira'].map(get);
-  for(const p of matches.filter(Boolean).slice(0,70)){const e=document.createElement('button'),s=document.createElement('span');e.textContent=p.name;s.textContent=p.kind;e.append(s);e.onclick=ev=>{$('search').close();if(!ops.city(p,ev.pointerType))fly(p)};r.append(e)}
+  for(const p of matches.filter(Boolean).slice(0,70)){const e=document.createElement('button'),s=document.createElement('span');e.textContent=Evropa.name(p,year);s.textContent=p.kind+(p.eu?' · '+Evropa.country(p,year)+' · '+Evropa.area(p):'');e.append(s);e.onclick=ev=>{$('search').close();if(!ops.city(p,ev.pointerType))fly(p)};r.append(e)}
   if(!r.children.length)r.innerHTML='<i>Zkus jiné město nebo surovinu.</i>';r.scrollTop=0;
  }
  $('find').onclick=()=>{input.value='';search();$('search').showModal();input.focus()};input.oninput=search;input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('results').querySelector('button')?.click()}};
@@ -102,18 +105,40 @@ async function start(){
   if(p===lastP&&mode===lastMode&&year===lastYear&&view.lat===lastLat&&view.lon===lastLon&&view.yaw===lastYaw&&view.d===lastDistance&&growth===lastGrowth)return;
   lastP=p;lastMode=mode;lastYear=year;lastLat=view.lat;lastLon=view.lon;lastYaw=view.yaw;lastDistance=view.d;lastGrowth=growth;
   text('type',(close?(p.pop?'MĚSTO':'PRŮMYSL'):view.d>8300?'PLANETA':'MAPA')+' • '+Economy.year(api.game));
-  text('location',close?p.name:mode==='europe'?'Evropa':view.d>8300?'Země':'Krajina');
+  text('location',close?Evropa.name(p,year):mode==='europe'?'Evropa':view.d>8300?'Země':'Krajina');
   Dobova.update(close?p:null,year);
   $('town28').hidden=$('quiet28').hidden=!(close&&p.pop&&local?.place===p&&Economy.population(api.game,p));
+  $('past34').hidden=!(close&&p.eu);
   text('history',close&&p.pop?Monuments.note(p,year):'');
-  text('info',close?(p.pop?((year>2020?'Scénář':growth?'Herní odhad':Chronicle.series(p).some(v=>v.year===year&&!v.estimate)?'Sčítání':'Odhad')+' · '+Economy.population(api.game,p).toLocaleString('cs-CZ')+' obyv.'):p.kind.toUpperCase()):Math.abs(view.lat).toFixed(2)+'° '+(view.lat>=0?'s. š.':'j. š.')+'   /   '+Math.abs(view.lon).toFixed(2)+'° '+(view.lon>=0?'v. d.':'z. d.'));
+  text('info',close?(p.pop?((year>(p.eu?2026:2020)?'Scénář':growth?'Herní odhad':Chronicle.series(p).some(v=>v.year===year&&!v.estimate)?'Sčítání':'Odhad')+' · '+Economy.population(api.game,p).toLocaleString('cs-CZ')+' obyv.'):p.kind.toUpperCase()):Math.abs(view.lat).toFixed(2)+'° '+(view.lat>=0?'s. š.':'j. š.')+'   /   '+Math.abs(view.lon).toFixed(2)+'° '+(view.lon>=0?'v. d.':'z. d.'));
   $('north').firstChild.style.transform=`rotate(${view.yaw}rad)`;
   for(const b of $('dock').children)b.classList.toggle('active',b.id===mode);
  }
  const api=window.TB={track:e=>fingers.set(e.pointerId,e),axes,view,goal,fly,renderer,scene,camera,planet,get local(){return local},get stable(){return !flight&&Math.abs(view.d-goal.d)<goal.d*.005&&Math.abs(view.night-goal.night)<.005&&Math.abs(view.yaw-goal.yaw)<.003&&Math.abs(view.tilt-goal.tilt)<.003&&distance(view,goal)<view.d*.003}};
  api.game=Transport.create();const ops=makeOperations(api,canvas),company=makeCompany(api,ops);api.audio=makeSound(api.game);let revision=-1,arcs,renew=null;
  const lerp=(a,b,k)=>Math.abs(a-b)<1e-10?b:a+(b-a)*k,smooth=x=>x*x*(3-2*x);
- function nearby(){for(let i=0;i<places.length;i++)if(distance(places[i],view)<3.3)return places[i]}
+ $('return34').onclick=()=>$('city34').close();
+ $('past34').onclick=()=>{
+  const p=local?.place||selected,y=Economy.year(api.game);if(!p?.eu)return;
+  const body=$('story34');body.replaceChildren();
+  function put(tag,v,root=body){const node=document.createElement(tag);node.textContent=v;root.append(node);return node}
+  text('title34','Dějiny · '+Evropa.name(p,y));
+  put('strong',y+'  /  '+Evropa.country(p,y)+'  ·  '+Evropa.area(p));
+  const count=n=>n.toLocaleString('cs-CZ'),series=Chronicle.series(p),anchor=series.find(a=>a.year===y);
+  put('p',count(Chronicle.population(p,y))+' obyvatel · '+(anchor?.source||'odhad mezi roky')+' · bez vlivu firmy');
+  const source=EU34.series[p.id]?.[0];
+  if(source==='C')put('small','Historické sčítání je přepočtené na hranice obce z roku 2015.');
+  if(source?.startsWith('U'))put('small','Odhad OSN platí pro městskou oblast, ne pro správní hranici města.');
+  put('small','Hranice jsou orientační. Dnešní region · '+Evropa.area(p)+' · '+(p.eu.pop<50000?'místní trh':'městský trh')+' (model)');
+  if(EU34.alias[p.id])put('small',(p.eu.k==='CZ'?'Německé':'Maďarské')+' pojmenování: '+EU34.alias[p.id]);
+  for(const [year,what,src] of Evropa.events(p)){
+   const row=put('div','');put('b',year,row);const t=put('span',what,row);put('small',src+(year>y?' · později v dějinách':''),t)}
+  const detail=put('details','');put('summary','Obyvatelstvo a státy v čase',detail);
+  for(const v of series)if(v.year<=2026&&v.pop)put('p',v.year+' · '+count(v.pop)+' · '+Evropa.country(p,v.year)+' · '+v.source,detail);
+  put('small','GeoNames '+p.eu.geo+' · CC BY 4.0 · hranice podle A. Ourednika · prameny a licence: LICENCE.md');
+  $('city34').showModal();$('city34').scrollTop=0;
+ };
+ function nearby(){return World.original.concat(Evropa.nearby(view,4)).find(p=>Evropa.start(p)<=Economy.year(api.game)&&distance(p,view)<3.3)}
  function draw(t){
   graphics.frame(t);
   const dt=Math.min(.09,(t-last)*.001);last=t;const k=1-Math.exp(-dt*11);

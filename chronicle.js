@@ -51,7 +51,7 @@ globalThis.Chronicle=(()=>{
  estimates.Singapore=estimates.Singapur;delete estimates.Singapur;
  // Začátek městské výstavby / založení, nikoli první osídlení území.
  const start={Brasília:1956,Canberra:1913,'Las Vegas':1905,'Tel Aviv':1909,'New Delhi':1911,Islamabad:1960,Abuja:1980,Naypyidaw:2002,Belmopan:1967,Goiânia:1933,Anchorage:1914,'Port Harcourt':1912,Amaravati:2015};
- function region(p){const {lat:y,lon:x}=p;
+ function region(p){if(p.eu)return 'europe';const {lat:y,lon:x}=p;
   if(x < -30)return y>=25||x< -113&&y>20?'north':'latin';
   if(x>108&&y< -9||x< -150&&y<0)return 'pacific';
   if(y>35&&x<40||y>52&&x<62)return 'europe';
@@ -61,6 +61,7 @@ globalThis.Chronicle=(()=>{
  const ratio={europe:[32,39,42,51,54,51,63,76,88,95,96,98,100],north:[8,12,17,24,27,34,45,56,65,73,84,93,100],latin:[3,4,5,7,10,15,23,34,48,62,77,89,100],africa:[1,1.3,1.7,2,3,5,8,13,21,34,50,72,100],east:[4,5,6,8,10,12,17,23,31,43,59,80,100],west:[3,4,5,6,7,9,13,19,28,40,56,76,100],pacific:[7,9,12,16,20,26,34,46,57,68,78,88,100]};
  const table=new Map();
  function series(p){if(table.has(p))return table.get(p);
+  if(p.eu){const data=Evropa.series(p,p.id[0]==='c'?estimates[key(p)]:null);table.set(p,data);return data}
   const k=key(p),from=start[k]||1900,profile=ratio[region(p)],data=[];
   for(let i=0;i<13;i++){
    const year=1900+10*i,base=p.pop*profile[i]/100;

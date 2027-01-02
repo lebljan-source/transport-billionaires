@@ -12,7 +12,7 @@ globalThis.makePlanet=async function(scene){
  function relight(year){
  // Neprůhledné pozadí: shader čte jen RGB; průhledný oranžový okraj dřív svítil naplno.
  const rnd=rng('lumi');g.fillStyle='black';g.fillRect(0,0,c.width,c.height);
- for(const p of World.cities){const n=Chronicle.population(p,year);if(!n)continue;let x=(p.lon+180)/360*c.width,y=(90-p.lat)/180*c.height,r=.9+Math.sqrt(n/1e6)*2.1;
+ for(const p of World.core){const n=Chronicle.population(p,year);if(!n)continue;let x=(p.lon+180)/360*c.width,y=(90-p.lat)/180*c.height,r=.9+Math.sqrt(n/1e6)*2.1;
   let glow=g.createRadialGradient(x,y,0,x,y,r);glow.addColorStop(0,'#ffe2aeba');glow.addColorStop(.41,'#ffca811d');glow.addColorStop(1,'#ffc98000');g.fillStyle=glow;g.fillRect(x-r,y-r,2*r,2*r);
   g.fillStyle='#ffeca8';for(let j=0;j<r*3;j++)g.fillRect(x+(rnd()-rnd())*r,y+(rnd()-rnd())*r,1,1);
  }

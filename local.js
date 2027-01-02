@@ -88,7 +88,7 @@ globalThis.prepareLocal=function*(place,view,season,planet,quality){
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   tmp.set(Math.sin(v.yaw),0,Math.cos(v.yaw));camera.position.copy(target).addScaledVector(tmp,d*Math.sin(tilt));camera.position.y+=d*Math.cos(tilt);
   camera.up.copy(tmp).multiplyScalar(-Math.cos(tilt));camera.up.y=Math.sin(tilt);camera.lookAt(target);
-  traffic(game.time);animate(time,n,camera,d,quality.shadow&&key.userData.angle!==Math.round((.47+.24*Math.sin(game.time/74))*20)/20);fog.color.copy(sky).lerp(darkSky,n);fog.density=.092/(1+d*.087);key.intensity=2.34-1.57*n;key.color.copy(sun).lerp(moon,n);
+  traffic(Pohyb.clock);animate(Pohyb.clock,n,camera,d,quality.shadow&&key.userData.angle!==Math.round((.47+.24*Math.sin(game.time/74))*20)/20);fog.color.copy(sky).lerp(darkSky,n);fog.density=.092/(1+d*.087);key.intensity=2.34-1.57*n;key.color.copy(sun).lerp(moon,n);
   fill.intensity=1.71-.48*n;fill.color.copy(day).lerp(dusk,n);fill.groundColor.copy(sand).lerp(shade,n);
   const fade=d>10,bloom=!fade&&quality.hz&&n>.015&&renderer.extensions.has('EXT_color_buffer_float');renderer.setClearColor(fog.color);
   const angle=.47+.24*Math.sin(game.time/74)-n*1.76;

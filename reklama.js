@@ -23,11 +23,11 @@ globalThis.Reklama=(()=>{
   if(!a||active(s)||s.market.lost||a.until>Economy.END||Holding.free(s)<a.cost)return false;
   Economy.book(s,'upkeep',a.cost);s.ad=a;s.version++;
   if(s!==root)root.version++;
-  Press.publish(root,{month:root.month,pid:a.ids[0],tag:'Reklama · '+media(Economy.year(s)),headline:s.holding.name+' se představuje',text:label(a)+' · '+months+' měs. „Vyzkoušejte naše služby!“',action:0});
+  Press.publish(root,{rival:s!==root,cost:a.cost,month:root.month,pid:a.ids[0],tag:'Reklama · '+media(Economy.year(s)),headline:s.holding.name+' se představuje',text:label(a)+' · '+months+' měs. „Vyzkoušejte naše služby!“',action:0});
   return true;
  }
  function rival(root,b){
-  if(active(b)||b.market.lost||(root.month-b.market.since)%18!==0)return;
+  const period=Market.rules(root).ads;if(!period||active(b)||b.market.lost||(root.month-b.market.since)%period!==0)return;
   const sites=[...b.stops,...b.assets];if(!sites.length)return;
   const city=sites.find(a=>[...root.stops,...root.assets].some(x=>x.pid===a.pid));
   if(!city)return;

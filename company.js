@@ -19,11 +19,11 @@ globalThis.makeCompany=function(api,ops){
  function action(t,id,fn,parent,disabled=false){const b=button(t,id,()=>{fn();save();open(tab)},parent);b.disabled=disabled;return b}
  const safety=makeSafetyPanel(api,{row,h,p,money,action,button,office,save});
  const deals=makeDealsUI(api,{add,button,h,p,row,desk,open,save,money,date,office});
- const press=makePress(api,{open,office,save,deals});
+ const press=makePress(api,{ops,open,office,save,deals});
  const ui=makeMarketUI(api,{deals,add,button,h,p,row,desk,open,save,money,date,office});
  function finance(){
   pair("Výsledek • "+ui.title(),Ceny.kc(s.record));
-  if(s.market.sale){const a=s.market.sale;h(a.hostile?'Nepřátelské převzetí':'Prodej holdingu');p(Market.names[a.id][0]+' • cena '+money(a.cost));return}
+  if(s.market.sale){const a=s.market.sale;h(a.hostile?'Nepřátelské převzetí':'Prodej holdingu');p(s.market.firms.find(b=>b.market.bot===a.id)?.holding.name+' • cena '+money(a.cost));return}
   if(s.market.lost){h("Úpadek firmy");p("Šest uzávěrek bez hotovosti. Výsledek najdeš také v exportu.");return}
   if(s.market.distress||s.market.warning!=null)p(s.market.news[0].text);
   if(s.market.incoming)button('Nabídka na tvůj holding','incoming21',()=>open(6));
@@ -42,7 +42,7 @@ globalThis.makeCompany=function(api,ops){
   if(s.month>=E.END)return;
   h('Banka · '+Ceny.cislo(Market.interest(s)*100)+' % měsíčně');pair('Dluh',s.debt);const bank=row();bank.id='bankovniAkce';
   action('Půjčit '+money(50000),'borrow',()=>E.loan(s,50000),bank,s.debt>=Cykly.limit(s));action('Splatit '+money(50000),'repay',()=>E.loan(s,-50000),bank,!s.debt||s.cash<50000);
-  if(!s.racing)button("Zapnout konkurenci","race",()=>{s.racing=true;save();open(6)});
+  if(!s.racing)button("Zapnout konkurenci","race",()=>{Market.enable(s);save();open(6)});
   else button("Konkurence a ceny","race",()=>open(6));
   if(Object.keys(s.growth).length){h('Noví obyvatelé díky dopravě a výstavbě');for(const [id,n] of Object.entries(s.growth).sort((a,b)=>b[1]-a[1]).slice(0,8))pair(G.place(id).name,'+ '+n.toLocaleString('cs-CZ'))}
  }
@@ -56,7 +56,7 @@ globalThis.makeCompany=function(api,ops){
   const out=add('div',''),plot=add('div','');
   units.onchange=box.onchange=()=>{out.replaceChildren();plot.replaceChildren();const {b,y}=choices[box.selectedIndex];
    const convert=(n,year)=>units.selectedIndex?n:Ceny.nominal(n,year);
-   for(const [label,n] of [["Tržby z dopravy",b.sales],["Nájmy",b.rent],["Prodej a předplatné",b.retail],["Údržba mimo dopravu",-b.upkeep],['Provoz',-b.run],['Úroky',-b.interest],['Daň ze zisku',-b.tax],['Po úroku a dani',E.operating(b)],['Stavby a nákupy',-b.investment],["Prodej majetku",b.resale],['Úvěr / splátky',b.credit],['Pohyby na účtu',E.net(b)]]){const r=add('div','',out,'row');add('span',label,r);add('b',Ceny.kc(convert(n,y)),r,n<0?'minus':'won')}
+   for(const [label,n] of [["Tržby z dopravy",b.sales],["Nájmy",b.rent],["Prodej a předplatné",b.retail],["Údržba mimo dopravu",-b.upkeep],['Provoz bez odškodnění',b.compensation-b.run],['Odškodnění',-b.compensation],['Úroky',-b.interest],['Daň ze zisku',-b.tax],['Po úroku a dani',E.operating(b)],['Stavby a nákupy',-b.investment],["Prodej majetku",b.resale],['Úvěr / splátky',b.credit],['Pohyby na účtu',E.net(b)]]){const r=add('div','',out,'row');add('span',label,r);add('b',Ceny.kc(convert(n,y)),r,n<0?'minus':'won')}
   if(s.past.length){
    add('h3','Provoz po úroku · poslední měsíce',plot);const chart=add('div','',plot,'bars');
    const net=s.past.map((b,i)=>convert(E.operating(b),Ceny.rok(s.month-1-i))),scale=Math.max(1,...net.map(Math.abs));
@@ -77,6 +77,7 @@ globalThis.makeCompany=function(api,ops){
    p(r.ready?'Připraveno! Spoj letiště '+r.id+' s jiným městem raketoplánem.':'Doruč do města libovolnou linkou. Zkus uhlí → Třinec → město a ropa → rafinerie → město. Přidej zámořský let.');
    pair('Ocel · palivo · lidé',`${r.ocel}/100 · ${r.palivo}/100 · ${r.cestující}/250`);p('Odkud: '+(r.regions.join(', ')||'čekáme na první zásilku'))}
   h("Poptávka a tržby");p("V detailu města zapni Poptávku. Modrá znamená bydlení, zlatá práci a růžová cíle cest. Spoj dvě živá místa. Kruh ukazuje dosah, před stavbou vidíš roční odhad pro uvedený vůz. Bez linky platíš jen stanici. V Linkách vyber jízdné a četnost; blízké spoje se dělí, prázdné také stojí peníze. Náklad potřebuje rampu u zdroje i odběratele. Jedna animovaná jízda zastupuje sérii spojů.");
+  h('Jak svozit lidi na letiště');p('Ve městě dej Stavět → Zastávka a potvrď místo v centru. Otevři Linky → Na mapě: kam a klepni na letiště. Zvol Dostavět zastávku a potvrď cenu i cestu. Vyprav autobus s cestujícími. Podobně funguje tramvaj po kolejích. Do 610 m od nádraží, přístavu nebo letiště se přestup počítá společně. Svoz zvyšuje zájem o navazující linku.');p('Mimo stavbu klepni přímo na stanici. V uzlu si vyber, čím pojedeš. Druh změníš nahoře v Linkách. Mezi dvěma hotovými zastávkami použij Dostavět silnici.');
   h('Přístavy, letiště a náklad');p('Stavět → Přístav nebo Letiště → lupou dvě města → potvrdit → Linky. Pro cestující vybírej města, ne samotné průmyslové doky. První letadlo od roku 1919. Šedá velikost ukazuje rok uvedení. Velký stroj může potřebovat rozšíření obou stanic.');p('Podle poptávky rozdělí místa, + a − přesouvají vozy či podíl. Zboží potřebuje zdroj i odběr. Rozdělit kapacitu u linky je zdarma i za jízdy, stávající náklad dojede. Plné naložení může zdržet celý spoj.');h('Vozidla · při uvedení → dnes');p('Maglev a tubus vyber u nádraží, tubus jen mezi místy. Dron a vzducholoď startují na letišti. Od roku 2070 automatické přístavy sleví provoz lodí o 35 %.');
   for(const [id,n] of Object.entries(E.since))pair((n<=y?'✓ ':'')+n+' · '+G.fleet[id][0],Ceny.castka(G.fleet[id][4],n)+(n<=y?' → '+money(G.fleet[id][4]):''));
  }
@@ -94,11 +95,15 @@ globalThis.makeCompany=function(api,ops){
   const io=row();button('Export hry','exportGame',()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([P.encode(s)],{type:'application/json'}));a.href=url;a.download=`TB-${P.names[profile]}-${E.year(s)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)},io);
   const file=add('input','');file.type='file';file.accept='.json';file.id='importFile';file.hidden=true;
   button('Import hry','importGame',()=>file.click(),io);
-  function confirmGame(next){const i=profile;desk.replaceChildren();office.scrollTop=0;
+  function confirmGame(next,imported=false){const i=profile;desk.replaceChildren();office.scrollTop=0;
    if(s.market.scored){const best=next.market.scored??={};for(const [id,n] of Object.entries(s.market.scored))best[id]=Math.max(n,best[id]||-1)}
-   if(next.market.goal){h(Scenare.label(next.market.goal));p(Scenare.list[next.market.goal.id].hint)}h(`Nahradit hru: ${P.names[i]}?`);p(`${Market.levels[next.market.difficulty].name} • ${E.year(next)} · ${Ceny.castka(next.cash,E.year(next))} · linek: ${next.lines.length}. Původní hru můžeš předtím exportovat.`);
-   button('Zpět','back',()=>open(3));button('Ano, nahradit','accept',()=>{try{store.save(i,next);locked=false;replace(next,i);note('Hra načtena.')}catch{note('Nelze uložit, hra zůstala beze změny.')}},desk,true)}
-  file.onchange=async()=>{const f=file.files[0];if(!f)return;try{if(f.size>P.limit*3)throw Error();const next=P.decode(await f.text());if(file.isConnected&&office.open)confirmGame(next)}catch{note('Neplatný soubor. Hra zůstala beze změny.')}file.value=''};
+   if(next.market.goal){h(Scenare.label(next.market.goal));p(Scenare.list[next.market.goal.id].hint)}h(`Nahradit hru: ${P.names[i]}?`);p(`${Market.label(next)} • ${E.year(next)} · ${Ceny.castka(next.cash,E.year(next))} · linek: ${next.lines.length}. Původní hru můžeš předtím exportovat.`);
+   let duration;
+   if(!imported){const label=add("label","Délka hry · počáteční tempo ",desk);duration=add("select","",label);duration.id="length36";
+    for(const [name,v] of [["Krátká · rok za 90 s",8],["Běžná · rok za 12 minut",1],["Dlouhá · rok za 24 minut",.5]])add("option",name,duration).value=v;
+    duration.value=1;p("Rychlost můžeš kdykoli přepnout. Rok konce hry i pravidla zůstávají stejné.")}
+   button('Zpět','back',()=>open(3));button('Ano, nahradit','accept',()=>{try{store.save(i,next);locked=false;replace(next,i);if(duration)ops.tempo(+duration.value);note('Hra načtena.')}catch{note('Nelze uložit, hra zůstala beze změny.')}},desk,true)}
+  file.onchange=async()=>{const f=file.files[0];if(!f)return;try{if(f.size>P.limit*3)throw Error();const next=P.decode(await f.text());if(file.isConnected&&office.open)confirmGame(next,true)}catch{note('Neplatný soubor. Hra zůstala beze změny.')}file.value=''};
   p('Na jiném zařízení, po přesunu souboru nebo změně adresy použij export a import.');button('Začít znovu v roce 1900','newGame',()=>ui.table(d=>confirmGame(G.create(d)),profile!==0));
  }
  function parcels(){const lots=s.assets.filter(Land.lot);h('Pozemky · '+lots.length);
@@ -118,7 +123,7 @@ globalThis.makeCompany=function(api,ops){
    if(a.farm){const [name,c]=Farms.crops[a.farm];h(name+' · '+Farms.tech(E.year(s))[0]);p(Obsluha.trend(a.trend));pair('Sklizeň · '+c,Ceny.cislo(Farms.tonnes(a.harvest||0))+" t");pair('Provoz včetně daně',a.run);p('Zásoba: '+(a.batch?.n||0)+' · Postav zastávku do 950 m a vyprav nákladní auto.');action('Ukončit farmu','stopFarm'+i,()=>Farms.start(s,a,null),row());continue}
    if(busy){p('Využívá stavba nebo doprava.');continue}
    if(!onlyFarm){action(a.lease?'Ukončit pacht':'Pronajmout','lease'+i,()=>Land.manage(s,a,'lease'),r);if(a.lease){pair('Pacht za měsíc',Math.ceil(a.cost*.008/12));continue}
-   const sell=button('Prodat za '+money(sale),'sellLand'+i,()=>{sell.textContent='Potvrdit prodej';sell.onclick=()=>{Land.manage(s,a,'sell');save();open(4)}},r);
+   const sell=button(Odchod.restricted(s,a.pid)?'Náhled prodeje':'Prodat za '+money(sale),'sellLand'+i,()=>{if(Odchod.restricted(s,a.pid))return capital.single(a);sell.textContent='Potvrdit prodej';sell.onclick=()=>{Land.manage(s,a,'sell');save();open(4)}},r);
    const build=row(),kind=add('select','',build);kind.id='landKind'+i;
    for(const t of Object.values(Realty.types))if((!selected()||selected()===Holding.owner({kind:t.key}))&&t.size<=.2*Math.min(a.nx,a.nz)&&!['quarter','parcel'].includes(t.key)&&E.year(s)>=Realty.since(t.key,place))add('option',t.name,kind).value=t.key;
    button('Postavit','buildLand'+i,()=>{office.close();ops.develop(a,kind.value)},build);
@@ -141,7 +146,7 @@ globalThis.makeCompany=function(api,ops){
    pair(t.group===3?"Veřejná služba":"Obsazeno "+a.occ+" %",uzaverka(a.sales+a.rent-a.run)+" / měs.");
    p("Nájem "+uzaverka(a.rent)+" · tržby "+uzaverka(a.sales)+" · údržba "+uzaverka(a.run)+(t.need?" · zboží: "+a.goods+" ks, potřeba "+t.need+" / měs.":""));
    const r=row();button("Ukázat","showLot"+i,()=>{office.close();api.fly({...World.offset(place,a.x,a.z),city:place},1.6,"city")},r);
-   const sale=button("Prodat za "+money(R.value(s,a)),"sellLot"+i,()=>{sale.textContent="Potvrdit prodej";sale.onclick=()=>{R.sell(s,a);save();open(4)}},r);sale.disabled=s.month>=E.END;
+   const sale=button(Odchod.restricted(s,a.pid)?'Náhled prodeje':"Prodat za "+money(R.value(s,a)),"sellLot"+i,()=>{if(Odchod.restricted(s,a.pid))return capital.single(a);sale.textContent="Potvrdit prodej";sale.onclick=()=>{R.sell(s,a);save();open(4)}},r);sale.disabled=s.month>=E.END;
   }
   if(selected()!=='estate'){h('Od pole do obchodu');p('Nejbližší zastávka do 950 m: z farmy mléko do mlékárny, výrobky k obchodu. Obilí → mlýn → pekárna, dobytek → jatka, třtina nebo cukrovka → cukrovar. Cukr a bavlnu přijímá továrna, ovoce tržnice i obchody. Centrum do 650 m vykupuje také. Pro každý úsek vyprav vlastní vůz. Nová auta a vlaky od roku 1930 chladí.')}if(selected()==='agro')return;
   p('Pacht, farma nebo prodej půdy uzavřou historii staveb. Půda zdražuje hlavně s růstem města, krizí může zlevnit.');
@@ -177,7 +182,8 @@ globalThis.makeCompany=function(api,ops){
   p('Místní kampaň platí v jednom místě, regionální do 250 km, linková v místech vybrané linky. Pomůže všem dcerám, hlavně proti soupeřům. Bez konkurence přidá jen trochu zájmu. Plný vůz víc lidí nepobere.');
   p('Platíš předem. Běží vždy jedna kampaň. Při překryvu s minulou do roka účinek slábne. Pověst se po nehodě obnoví rychleji, opravu ale zaplať zvlášť.');
  }
- function dashboard(){button('Graf a pořadí','chart29',()=>showChart(s,{desk,office,h,p,button,add,row}));add('b',P.names[profile]+' · '+deals.title(s),desk,'won');button('Postup a odznaky','career21',()=>open(3));
+ const capital=globalThis.Capital40=makeCapital(s,{desk,office,row,h,p,button,add,open,money,save,api});
+ function dashboard(){button("Můj majetek podle zemí","countries40",capital.overview);button('Graf a pořadí','chart29',()=>showChart(s,{desk,office,h,p,button,add,row}));add('b',P.names[profile]+' · '+deals.title(s),desk,'won');button('Postup a odznaky','career21',()=>open(3));
   button(Reklama.active(s)?'Reklama · '+(s.ad.until-s.month)+' měs.':'Reklama','ads26',()=>advertising());const H=Holding,v=H.assets(s),sum=Object.values(v).reduce((a,b)=>a+b,0),k=selected(),f=s.holding.fund;
   if(k){const [name,y,n,help,col]=H.branches[k];h(name+' · '+(f[k]==null?'od '+y:'v provozu'));p(help);
    button('← Celý holding','all16',()=>switchTo(''));
@@ -198,7 +204,7 @@ globalThis.makeCompany=function(api,ops){
   }
   if(s.safety.cases.length)button("Mimořádnosti · opravy: "+s.safety.cases.length,"alerts20",()=>open(7));
   if(s.safety.accidents)p("Státní doprava: v novinách si vyber, nebo odmítni. Počítá se až vyložení z uvedeného místa. Vojáci cestují jako běžní cestující. Armáda platí dvojnásobek, obnova polovinu navíc. Pozor na termín, příděly paliva a uzávěry. Za rekvizici dostaneš náhradu automaticky. Po skončení hledej ve velikosti M ojeté nákladní auto, parník nebo vrtulové letadlo.");
-  p("Noviny: klepni na titulek na mapě nebo otevři archiv nahoře. V Bezpečnosti zvol údržbu, pojištění a opravy. V dětském profilu vypneš nehody i války jedním tlačítkem. Rozpracované státní zakázky se zruší bez pokuty.");
+  p("Noviny 📰: v liště klepni na titulek nebo na počet nepřečtených. V archivu vyber téma nebo stav čtení. V listu nastav upozornění a pauzu. Zavřeš tlačítkem, mimo list, Esc nebo tahem doprava. Po automatické pauze zavření obnoví čas. Dětské čtení v Bezpečnosti skryje počty obětí. V Bezpečnosti zvol údržbu, pojištění a opravy. V dětském profilu vypneš nehody i války jedním tlačítkem. Rozpracované státní zakázky se zruší bez pokuty.");
   const r=row(),input=add('input','',r);input.id='brand16';input.maxLength=42;input.value=s.holding.name;input.setAttribute('aria-label','Jméno holdingu');
   action('Přejmenovat','rename16',()=>{s.holding.name=input.value.trim()||s.holding.name},r);
   const brand=row();add('b','Znak holdingu',brand);
@@ -234,12 +240,13 @@ globalThis.makeCompany=function(api,ops){
  }
  function open(i){tab=i;office.classList.toggle("wide19",i===6);note('');$('heading').textContent=P.names[profile]+' · '+E.year(s);desk.replaceChildren();$('tabs').replaceChildren();
   const k=selected();$('heading').textContent=(k?Holding.branches[k][0]:s.holding.name)+' · '+E.year(s);
-  ['Firma','Bilance','Éry','Profily',k==='agro'?'Farmy':'Reality','Sítě','Konkurence'].forEach((t,j)=>{if(!k||[0,3,6].includes(j)||j===4&&['agro','estate'].includes(k)||j===2&&k==='transit')button(t,'tab'+j,()=>open(j),$('tabs'),i===j)});button("Bezpečnost"+(s.safety.cases.length?" · "+s.safety.cases.length:""),"tab7",()=>open(7),$("tabs"),i===7);button("Noviny","paper20",()=>press.show(),$("tabs"));[dashboard,accounts,timeline,profiles,portfolio,network,ui.panel,safety][i]();if(s.market.lost&&i!==3)for(const b of desk.querySelectorAll("button"))b.disabled=true;if(s.month>=E.END&&i===2)for(const b of desk.querySelectorAll('button'))b.disabled=true;if(!office.open)office.showModal();office.scrollTop=0}
+  ['Firma','Bilance','Éry','Profily',k==='agro'?'Farmy':'Reality','Sítě','Konkurence'].forEach((t,j)=>{if(!k||[0,3,6].includes(j)||j===4&&['agro','estate'].includes(k)||j===2&&k==='transit')button(t,'tab'+j,()=>open(j),$('tabs'),i===j)});button("Bezpečnost"+(s.safety.cases.length?" · "+s.safety.cases.length:""),"tab7",()=>open(7),$("tabs"),i===7);button("Vozový park","park39",()=>{office.close();Park39.fleet()},$("tabs"));button("Noviny","paper20",()=>press.show(),$("tabs"));[dashboard,accounts,timeline,profiles,portfolio,network,ui.panel,safety][i]();if(s.market.lost&&i!==3)for(const b of desk.querySelectorAll("button"))b.disabled=true;if(s.month>=E.END&&i===2)for(const b of desk.querySelectorAll('button'))b.disabled=true;if(!office.open)office.showModal();office.scrollTop=0}
  $('town28').onclick=()=>{
   const city=api.local?.place;if(!city?.pop)return;
   const q=Mesto.quote(s,city),num=n=>n.toLocaleString('cs-CZ');
   office.classList.remove('wide19');desk.replaceChildren();$('tabs').replaceChildren();note('');
   $('heading').textContent=city.name+' · výstavba';
+  button(capital.risk(city)+' ›','townRisk40',()=>capital.article(city));
   pair('Obyvatel dnes',num(E.population(s,city)));
   if(q.left){h('Výstavba probíhá');pair('Zbývá měsíců',String(q.left));pair('Ještě přibude asi',num(q.remaining)+' obyv.')}
   else if(q.error)p(q.error);

@@ -24,7 +24,7 @@ Object.assign(Market,(()=>{
  function watch(s,id){const m=s.market;if(!m.firms.some(b=>b.market.bot===id))return false;
   if(m.watch.includes(id))m.watch=m.watch.filter(i=>i!==id);else m.watch.unshift(id);return true}
  function dispatch(s,b,headline,text){const m=s.market,id=b.market.bot,star=m.watch.includes(id);
-  const pid=[...b.stops,...b.assets].find(a=>Transport.place(a.pid).pop)?.pid??World.get(M.names[id][3]).id;
+  const pid=[...b.stops,...b.assets].find(a=>Transport.place(a.pid).pop)?.pid??M.homeOf(b).id;
   Press.publish(s,{month:s.month,pid,headline,tag:star?'★ Sledovaná firma':'Konkurence',text,action:6,firm:id});
   M.report(s,(star?'★ ':'')+headline);Object.assign(m.news[0],{firm:id,star});
  }
@@ -34,6 +34,8 @@ Object.assign(Market,(()=>{
   if(state!==old||t.stock!==stock||s.month%12===0){
    (t.history??=[]).unshift({month:s.month,state,equity});t.history.length=Math.min(12,t.history.length);
   }
+  if(!t.success&&profitPositive()){t.success=true;dispatch(s,b,name+' je v zisku',`Za poslední rok vydělává. Počet linek: ${b.lines.length}.`)}
+  function profitPositive(){return s.month-t.since>=12&&state<2&&M.metrics(b).profit>0}
   if(state>=2&&state!==old)dispatch(s,b,name+(state===2?' je v potížích':' hledá kupce'),`Stav: ${M.labels[state]}. Před koupí porovnej majetek, úvěr a hotovost. V nabídce najdeš i jednotlivé divize.`);
   else if(t.weak===2&&units.length)dispatch(s,b,name+' • na prodej je divize '+Holding.branches[units.at(-1)][0],'Při prodeji divize zůstanou firmě peníze i závazky. Kupující získá jen příslušný provoz.');
   else if(t.weak===3)dispatch(s,b,name+' hledá kupce','O provoz mohou projevit zájem i další firmy. Nabízená cena se může změnit.');
@@ -74,7 +76,7 @@ Object.assign(Market,(()=>{
  }
  function validateCareer(s,check,int,list){const m=s.market;
   for(const [k,v] of Object.entries(careerInit()))if(!Object.hasOwn(m,k))m[k]=v;
-  check(int(m.rank,ranks.length-1)&&int(m.wins,6)&&typeof m.celebrate==='boolean'&&list(m.badges,7)&&new Set(m.badges).size===m.badges.length&&m.badges.every(x=>Object.hasOwn(badges,x)));
+  check(int(m.rank,ranks.length-1)&&int(m.wins,Economy.END)&&typeof m.celebrate==='boolean'&&list(m.badges,7)&&new Set(m.badges).size===m.badges.length&&m.badges.every(x=>Object.hasOwn(badges,x)));
   check(m.history==null||list(m.history,12)&&m.history.every(x=>int(x.month,s.month)&&int(x.state,3)&&Number.isSafeInteger(x.equity)));
   check(m.weak==null||int(m.weak,Economy.END));check(m.warning==null||m.difficulty===3&&int(m.warning,s.month));
   for(const a of [m.incoming,m.sale])if(a)check(m.difficulty>=2&&int(a.cost)&&m.firms.some(t=>t.market.bot===a.id));

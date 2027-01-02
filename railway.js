@@ -49,6 +49,22 @@ globalThis.Workshop=(()=>{
  }
  function terminal(scene,a,ang){
   const {part:B,finish}=kit(scene),rail=a.kind==='rail',air=a.kind==='air',dock=a.kind==='sea';
+  const stage=Stanice.level(a);
+  for(let i=1;i<stage;i++){
+   if(air){
+    for(const dir of [-1,1]){
+     const x=dir*(.32+i*.04);B(x,-.013,0,.041,.027,.136,ink);B(x,.002,0,.008,.003,.085,ivory);
+    }
+    const x=.11+i*.09;B(x,.041,-.196,.09,.082,.08,steel);B(x,.087,-.196,.097,.012,.09,teal);B(x,.06,-.154,.07,.018,.006,light);
+   }else if(dock){
+    const x=(i===1?-1:1)*.172;B(x,.01,.093,.077,.022,.286,wood);B(x,.028,.22,.07,.018,.012,brass);B(x,.015,.14,.123,.02,.055,wood);
+   }else{
+    const z=.101*i;B(0,.006,z,rail?.365:.178,.014,.078,rail?wood:ink);
+    if(rail)for(const dz of [-.018,.018])B(0,.016,z+dz,.36,.008,.006,steel);
+    else for(const x of [-.075,0,.075])B(x,.014,z,.004,.004,.074,ivory);
+    B(0,.018,z+.046,rail?.336:.18,.035,.025,'#d9b685');B(0,.039,z+.046,.15,.007,.024,a.color);
+   }
+  }
   if(air){
    B(0,-.013,0,.68,.027,.136,ink);for(let i=-6;i<=6;i++)B(i*.049,.002,0,.029,.003,.006,ivory);
    for(let i=-5;i<=5;i++)for(const s of [-1,1])B(i*.059,.004,s*.066,.008,.007,.008,light);
@@ -127,13 +143,27 @@ globalThis.Workshop=(()=>{
    pad(.188,.229,-.19,.074,.372,.074,ivory,0,0,'cyl');pad(.188,.39,-.19,.076,.031,.076,teal,0,0,'cyl');
    pad(.188,.42,-.19,.073,.12,.073,ivory,0,0,'ball');pad(.08,.429,-.19,.018,.017,.018,light);
   }
-  const root=finish();root.rotation.y=ang;root.position.set(a.x,a.y,a.z);
+  if(a.yard&&a.owner){
+   const {part:H,finish:end}=kit(scene),parked=a.owner.depot.filter(l=>l.park.id===a.id&&!l.transfer),n=parked.length;
+   const bays=Math.min(6,stage+Math.floor((n+Stanice.lines(a.owner,a).length)/3)),w=.047*bays+.018;
+   const trim=air?teal:dock?brass:rail?red:"#307aa2";
+   H(0,-.004,0,w+.022,.014,.19,dock?wood:steel);H(0,.026,-.036,w,.056,.103,ivory);
+   H(0,.058,-.036,w+.008,.009,.112,trim);H(0,.064,-.048,w*.8,.005,.028,steel);
+   for(let j=0;j<bays;j++){const x=.047*(j-(bays-1)/2);H(x,.022,.017,.038,.043,.005,ink);H(x,.048,.018,.032,.004,.006,light)}
+   for(let j=0;j<Math.min(n,4);j++){
+    const x=(j-(Math.min(n,4)-1)/2)*(air?.054:.035),color=j%2?brass:trim;
+    H(x,.013,.06,air?.011:.022,.016,.063,dock?ink:color);H(x,.024,.051,.016,.009,.023,ivory);
+    H(x,.022,.075,.016,.006,.009,ink);if(air){H(x,.018,.058,.052,.004,.011,ivory);H(x,.023,.032,.022,.006,.008,color)}
+   }
+   const hall=end();hall.userData.yard39={owner:a.owner,id:a.id};hall.rotation.y=ang;hall.position.set(a.x,a.y,a.z);hall.translateZ(air?.26:dock?.19:.161);hall.translateX(air?-.18:.07);
+  }
+  const root=finish();root.userData.stop38={owner:a.owner,id:a.id};root.rotation.y=ang;root.position.set(a.x,a.y,a.z);
  }
  function approach(a,b){
   const p=G.place(a.pid),q=G.place(b.pid),ang=a.dir!=null?pi/2-a.dir*pi/4:Math.atan2(q.lat-p.lat,World.wrap(q.lon-p.lon)*Math.cos(p.lat*World.rad));
   const pts=[];for(let i=0;i<=72;i++){
    const t=i/72,d=t*2.7,z=a.z-Math.sin(ang)*d,x=a.kind==='sea'&&p.pop?World.river(p,z):a.x+Math.cos(ang)*d;
-   const y=a.kind==='sea'?0:a.kind==='air'?a.y+Math.pow(t,1.3)*1.13:Math.max(.035,World.height(p,x,z)+.017);
+   const y=a.kind==='sea'?0:a.kind==='air'?a.y+Math.pow(Math.max(0,(d-.32)/2.38),1.45)*1.13:Math.max(.035,World.height(p,x,z)+.017);
    pts.push({x,y,z,form:y&&World.wet(p,x,z)?'bridge':''});
   }return pts;
  }
@@ -141,7 +171,12 @@ globalThis.Workshop=(()=>{
   const {part,finish}=kit(scene);for(const e of plan.edges)track(part,e);
   for(const a of plan.stops){Prijezd(part,a);const e=plan.edges.find(e=>e.owner===a.owner&&(e.a===a.id||e.b===a.id));
    terminal(scene,a,a.dir!=null?(a.kind==='sea'?pi:pi/2)-a.dir*pi/4:a.face!=null?pi/2-a.face*pi/4:a.kind==='sea'?pi/2:e?e.a===a.id?yaw(e.points[0],e.points[1]):yaw(e.points.at(-1),e.points.at(-2)):0)}
-  finish();const moves=plan.runs.map(r=>makeVehicle(scene,r,kit));return time=>{for(const move of moves)move(time)};
+  finish();const seen=new Set();
+  const moves=plan.runs.map(r=>{
+   const a=Pohyb.state(r.l);if(!seen.has(a)){a.bends.length=0;seen.add(a)}
+   const start=r.progress?r.progress(0):0,span=r.progress?r.progress(1)-start:1;
+   Pohyb.bends(a,r.points,-start/span,(1-start)/span);return makeVehicle(scene,r,kit);
+  });return time=>{for(const move of moves)move(time)};
  }
  // Intercity paths are schematic great-circle arcs. Height scales with span.
  function atlas(scene,s,axes){
@@ -161,7 +196,12 @@ globalThis.Workshop=(()=>{
     for(const {e,forward} of Teleso.useky(owner,l)){const path=paths.get(e);
      if(path)pts.push(...(forward?path:[...path].reverse()));cursor=forward?e.b:e.a}
     const marker=new T.Mesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({color:Cesta.barva(owner),depthTest:false}));root.add(marker);marker.renderOrder=6;
-    moves.push(d=>{marker.position.copy(pts[Math.round(l.t*(pts.length-1))]);marker.visible=marker.position.dot(TB.camera.position)>World.R**2;marker.scale.setScalar(Math.max(.9,d*.0037))});continue;
+    const sum=[0];for(let j=1;j<pts.length;j++)sum.push(sum[j-1]+pts[j].distanceTo(pts[j-1]));
+    const ride=Pohyb.state(l);let i=1;
+    moves.push(d=>{
+     const x=ride.t*sum.at(-1);while(i<pts.length-1&&sum[i]<x)i++;while(i>1&&sum[i-1]>x)i--;
+     marker.position.lerpVectors(pts[i-1],pts[i],(x-sum[i-1])/(sum[i]-sum[i-1]||1));
+     marker.visible=marker.position.dot(TB.camera.position)>World.R**2;marker.scale.setScalar(Math.max(.9,d*.0037))});continue;
    }
    const points=(l.via||[l.a,l.b]).map(id=>axes(G.place(G.stop(owner,id).pid)).up),marks=l.marks||[0,1];
    const legs=points.slice(1).map((b,i)=>{const a=points[i],normal=new V().crossVectors(a,b).normalize(),angle=a.angleTo(b);
@@ -170,7 +210,7 @@ globalThis.Workshop=(()=>{
     root.add(new T.Line(path,new T.LineBasicMaterial({color:'#86ffcf'})));return at;
    });
    const marker=new T.Mesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({color:light}));root.add(marker);
-   moves.push(d=>{const i=Math.min(legs.length-1,marks.findLastIndex(v=>v<=l.t));legs[i]((l.t-marks[i])/(marks[i+1]-marks[i]),marker.position);marker.scale.setScalar(Math.max(.9,d*.0037))});
+   const ride=Pohyb.state(l);moves.push(d=>{const i=Math.min(legs.length-1,marks.findLastIndex(v=>v<=ride.t));legs[i]((ride.t-marks[i])/(marks[i+1]-marks[i]),marker.position);marker.scale.setScalar(Math.max(.9,d*.0037))});
   }
   return {draw:d=>{for(const move of moves)move(d)},dispose(){scene.remove(root);root.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})}};
  }

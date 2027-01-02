@@ -9,3 +9,7 @@
 #key28 b{color:#ffab80}#key28 em{font-style:normal;color:var(--mint)}
 @media(max-width:980px){#actions28 button{font-size:12px;padding:0 7px}}
 @media(max-height:520px){footer section:has(#town28:not([hidden])) :is(#history,#type,#info){display:none}}
+
+#actions28{flex-wrap:wrap}#city34{width:min(94vw,520px);padding:22px;border-radius:22px;background:linear-gradient(150deg,#14364a,#081b28);color:#f3f6eb;border:1px solid #6c93a4;max-height:86dvh;overflow:auto}#city34::backdrop{background:#07142377}#return34{min-width:46px;min-height:46px}#title34{font-size:23px;margin:0}#story34{line-height:1.45;margin-top:12px}#story34 strong,#story34 b{color:#86efce}#story34>div{display:grid;grid-template-columns:58px 1fr;border-top:1px solid #82a7b445;padding:9px 0}#story34 small{display:block;color:#b9d1da;font-size:13px;margin:4px 0}#story34 summary{cursor:pointer;padding:14px 0;color:#ffdc95}#story34 p{margin:6px 0;font-size:15px}#story34 details{margin:0;padding:0}
+
+#story34 small{letter-spacing:.015em}#return34{font-size:21px}

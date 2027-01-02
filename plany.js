@@ -11,6 +11,7 @@ globalThis.Plany=(()=>{
  }
  // Polygony včetně ostrovů: po pásmech uložit jen hrany protínající danou šířku.
  function shore(p){
+  if(!BREHY[p.id])return {water:[],wet:(x,z)=>World.wet(p,x,z),river:z=>World.river(p,z)};
   if(banks.has(p.id))return banks.get(p.id);
   const rows=new Map(),water=decode(BREHY[p.id][3]);
   for(const {v} of water)for(let i=1;i<v.length;i++){
@@ -61,18 +62,18 @@ globalThis.Plany=(()=>{
    if(s.source==='odhad')s.source=s.osidleni&&s.k<3?'odhad · osídlení WSF':'odhad · poloha a druh komunikace';
   }
   const stations=points.map(([a,b,name])=>{const x=a/1000,z=b/1000,date=dates[p.id]?.find(([re])=>re.test(name));return {x,z,name,from:date?.[1]??born(x,z,5),source:date?.[2]||'odhad'}});
-  return {roads,parks,stations,water,wet,districts,settlement,real:BREHY[p.id][4]};
+  return {roads,parks,stations,water,wet,districts,settlement,real:(BREHY[p.id]?.[4]??false)};
  }
  function add(id,[r,g,s]){store.set(id,develop(World.cities[+id.slice(1)],decode(r),decode(g),s));if(store.size>7)store.delete(store.keys().next().value)}
  function load(p){if(!p?.pop||store.has(p.id))return true;
-  if(!BREHY[p.id][4]){fallback(p);return true}
+  if(!(BREHY[p.id]?.[4]??false)){fallback(p);return true}
   if(!pending.has(p.id)){
    const script=document.createElement('script');script.src='data/plany/'+p.id+'.js';pending.set(p.id,script);
    script.onload=()=>{pending.delete(p.id);script.remove()};script.onerror=()=>{pending.delete(p.id);fallback(p);store.get(p.id).real=false};document.head.append(script);
   }return false;
  }
  function fallback(p){const rand=World.rng(p.id+' ulice'),roads=[],wet=shore(p).wet,angle=rand()*1.7,c=Math.cos(angle),s=Math.sin(angle);
-  const step=Chronicle.region(p)==='north'?.22:.16+rand()*.12;
+  const step=p.id[0]==='g'?(.22+Math.min(.11,Math.abs(p.lat-49)*.006)-Math.min(.065,p.pop/1700000)):Chronicle.region(p)==='north'?.22:.16+rand()*.12;
   for(let j=-13;j<=13;j++)for(let i=-13;i<=13;i++)for(let axis=0;axis<2;axis++){
    const v=[0,1].map(n=>{const x=(i+n*axis)*step,z=(j+n*(1-axis))*step;return [x*c-z*s,z*c+x*s]});
    const crossing=v.some(q=>wet(...q))||wet((v[0][0]+v[1][0])/2,(v[0][1]+v[1][1])/2);

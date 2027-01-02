@@ -1,6 +1,6 @@
 'use strict';
 // Pure simulation. All persistent values are JSON, positions are local km.
-if(typeof module!=="undefined"&&module.exports){require("./napojeni");require("./poloha");require("./demand");require("./cesta");}
+if(typeof module!=="undefined"&&module.exports){require("./napojeni");require("./stanice");require("./poloha");require("./demand");require("./cesta");}
 if(typeof module!=='undefined'&&module.exports){require('./sizes');require('./smes')}
 globalThis.Transport=(()=>{
  const {height,wet,river,distance,clamp,places}=World;
@@ -11,7 +11,7 @@ globalThis.Transport=(()=>{
  const recipes={uhlí:'ocel',ruda:'ocel',ocel:'stroje',obilí:'mouka',ropa:'palivo',dřevo:'nábytek'};
  const products=['ocel','stroje','mouka','palivo','nábytek'];
  const keys=Object.keys(fleet);
- function create(d){const market=Market.init(d,d==null),cash=Market.rules({market}).capital;return {...E.init(),ad:null,koleje23:true,market,racing:d!=null,assets:[],cash,record:cash,next:1,version:0,stops:[],edges:[],lines:[],depot:[],plots24:[],stocks:{},income:0,delivered:{},time:0,last:null}}
+ function create(d){if(d==='trial'){const s=create(0);s.racing=false;s.market.trial=true;return s}const market=Market.init(d,d==null),cash=Market.rules({market}).capital;return {...E.init(),park39:true,ad:null,koleje23:true,market,racing:d!=null,assets:[],cash,record:cash,next:1,version:0,stops:[],edges:[],lines:[],depot:[],plots24:[],stocks:{},income:0,delivered:{},time:0,last:null}}
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),mix=(a,b,t)=>a+(b-a)*t;
  function point(a,b,t){return {x:mix(a.x,b.x,t),z:mix(a.z,b.z,t),y:mix(a.y||0,b.y||0,t)}}
  function segment(q,a,b){const t=clamp(((q.x-a.x)*(b.x-a.x)+(q.z-a.z)*(b.z-a.z))/(dist(a,b)**2||1),0,1);return dist(q,point(a,b,t))}
@@ -128,7 +128,7 @@ globalThis.Transport=(()=>{
   }
   const edges=r.edges||(r.edge?[r.edge]:[]);
   if(r.stops.some(a=>a.id)||edges.some(e=>e.id||[e.a,e.b].some(a=>!r.stops.includes(a)&&!s.stops.includes(a))))return {error:'Návrh už neplatí.'};
-  for(const a of r.stops){a.built=s.month;a.id=s.next++;s.stops.push(a)}
+  for(const a of r.stops){a.built=s.month;a.id=s.next++;if(s.market.bot!=null)a.yard=true;s.stops.push(a)}
   for(const e of edges){if(e.remote&&s.market.bot!=null)e.lane=.18*(1+s.market.bot);e.built=s.month;e.id=s.next++;e.a=e.a.id;e.b=e.b.id;s.edges.push(e)}
   E.book(s,'investment',r.cost);remember(s,r.stops,r.edge,r.cost,false,-1,edges);return r;
  }
@@ -138,6 +138,7 @@ globalThis.Transport=(()=>{
   if(obj?.damage)return "Nejdřív proveď opravu ve Firmě.";
   if(!obj)return 'Klikni na vlastní stavbu.';
   if(obj.id===s.port?.id)return 'Tady stojí kosmodrom.';
+  if(s.lines.includes(obj)&&Odchod.restricted(s,stop(s,obj.a)?.pid))return Odchod.redirect;
   if(s.lines.includes(obj)){E.book(s,'resale',E.prodej(s,obj));s.lines.splice(s.lines.indexOf(obj),1);s.version++;return null}
   if(s.lines.some(l=>Linky.ids(l).includes(obj.id)||l.edges.includes(obj.id)))return 'Nejdřív zruš linku.';
   const edge=s.edges.includes(obj),list=edge?s.edges:s.stops,index=list.indexOf(obj);
@@ -250,7 +251,7 @@ globalThis.Transport=(()=>{
    if(s.edges.some(e=>edges.includes(e.id)&&e.mode==='fast'))r.fast=true;
    return r;
   }
-  points.push({...b});return {edges,points,km:best.get(b.id),fee:0};
+  const end={...b};delete end.yard;points.push(end);return {edges,points,km:best.get(b.id),fee:0};
  }
  function options(a,b,vehicle,s){
   if(!a||!b||!keys.includes(vehicle)||fleet[vehicle][1]!==a.kind||b.kind!==a.kind)return [];
@@ -268,6 +269,7 @@ globalThis.Transport=(()=>{
  }
  function enlarge(s,a){
   if(!s.stops.includes(a)||a.idle||a.expanded||!Market.capacity(a)||s.market.lost||s.month>=E.END)return {error:'Stanici nelze rozšířit.'};
+  const error=Stanice.conflict(s,a,2);if(error)return {error};
   const [name,cost]=Sizes.requirements[a.kind];if(!Holding.allowed(s,'transit',cost))return {error:'Chybí peníze.'};
   a.expanded=true;E.book(s,'investment',cost);remember(s,[],null,cost,false,-1,[],null,null,{items:[a],name,a});return {cost};
  }
@@ -276,6 +278,7 @@ globalThis.Transport=(()=>{
   if(!a||!b||r.error||!x||x.kind!==a.kind||!E.allowed(s,vehicle,a,b)||line&&(!s.lines.includes(line)||line.a!==aid||line.b!==bid))return {error:'Neplatná trasa.'};
   const plan=Sizes.needs(s,a,b,r,x),{items,cost,name}=plan;
   if(plan.error||!cost||!Holding.allowed(s,'transit',cost))return {error:plan.error||'Rozšíření není nutné nebo chybí peníze.'};
+  for(const item of items)if(!item.points){const error=Stanice.conflict(s,item,2);if(error)return {error}}
   for(const item of items)item.expanded=true;
   E.book(s,'investment',cost);remember(s,[],null,cost,false,-1,[],null,null,{items,name,a});return plan;
  }
@@ -290,7 +293,7 @@ globalThis.Transport=(()=>{
   const credit=E.prodej(s,l),net=x.price-credit;
   if(!Holding.allowed(s,'transit',net))return {error:'Chybí peníze na doplatek.'};
   E.book(s,'resale',credit);Holding.debit(s,'transit',Math.max(0,net));E.book(s,'investment',x.price);
-  Smes.scale(l,x);l.vehicle=id;Sizes.setup(l,l,x);delete l.surplus;l.born=s.month;Valky.order(s,l);journal(s).redo.length=0;s.version++;return l;
+  Smes.scale(l,x);l.vehicle=id;Sizes.setup(l,l,x);delete l.surplus;l.made=l.born=s.month;l.log39=[[l.income,l.spent]];Valky.order(s,l);journal(s).redo.length=0;s.version++;return l;
  }
  function launch(s,vehicle,aid,bid,cargo,size='M',cars,second=false){
   const a=stop(s,aid),b=stop(s,bid),r=route(s,a,b);if(r.error)return r;
@@ -304,12 +307,12 @@ globalThis.Transport=(()=>{
   if(!Holding.allowed(s,"transit",cost))return {error:'Chybí peníze na vozidlo a trasu.'};
   if(r.buildEdge){const e=r.buildEdge;if(s.market.bot!=null)e.lane=.18*(1+s.market.bot);if(x.size==="L"&&e.kind==="road")e.expanded=true;e.id=s.next++;e.built=s.month;s.edges.push(e);r.edges.push(e.id);r.fee=0}
   const line={id:s.next++,a:aid,b:bid,vehicle,cargo,...r,dir:1,t:0,wait:1.6,load:0,trips:0,income:0,
-   built:s.month,born:surplus?surplus.born:s.month,spent:0};Sizes.setup(line,r,x);if(surplus)line.surplus=true;
+   built:s.month,log39:[[0,0]],made:surplus?surplus.born:s.month,born:surplus?surplus.born:s.month,spent:0};Sizes.setup(line,r,x);if(surplus)line.surplus=true;
   // Lines and construction share the ID sequence. A launch starts a new branch.
   journal(s).redo.length=0;
   used.add(a);used.add(b);
   for(const id of line.edges){const e=s.edges.find(x=>x.id===id);used.add(e);used.add(stop(s,e.a));used.add(stop(s,e.b))}
-  Holding.debit(s,'transit',cost);line.base=line.duration;Valky.order(s,line);s.lines.push(line);E.book(s,'investment',cost);s.version++;return line;
+  Holding.debit(s,'transit',cost);a.yard=true;line.base=line.duration;Valky.order(s,line);s.lines.push(line);E.book(s,'investment',cost);s.version++;return line;
  }
  function source(s,l){return stop(s,l.dir===1?l.a:l.b)}
  function stock(s,a,c){
@@ -388,4 +391,4 @@ globalThis.Transport=(()=>{
  return {enlarge,record,settle(s){const h=journal(s);h.undo.length=h.redo.length=0;h.epoch++;s.version++},revision:s=>s.version+':'+epoch(s),preview:(s,redo=false)=>candidate(s,redo),undo:s=>replay(s,false),redo:s=>replay(s,true),
   create,accept,directions,exit,profile,plan,build,stop,hit,remove,segment,point,dist,place,route,options,expand,replace,launch,step,stock,people,mail,fleet,recipes,stopTypes,products};
 })();
-if(typeof module!=='undefined'&&module.exports){require('./linky');require('./depo')}
+if(typeof module!=='undefined'&&module.exports){require('./linky');require('./zazemi');require('./depo')}

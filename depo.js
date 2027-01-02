@@ -6,7 +6,7 @@ globalThis.Depo=(()=>{
  const fee=l=>Math.ceil(Sizes.current(l).price*.00015);
  const where=(s,l)=>l.park||G.stop(s,l.via?l.via[l.marks.reduce((best,t,i)=>Math.abs(l.t-t)<Math.abs(l.t-l.marks[best])?i:best,0)]:l.t>.5?l.b:l.a);
  function park(s,l){
-  const {pid,x,z,id}=where(s,l),v={...l,park:{pid,x,z,id},load:0,edges:[],points:[],fee:0};
+  const a=where(s,l);a.yard=true;const {pid,x,z,id}=a,v={...l,park:{pid,x,z,id},load:0,edges:[],points:[],fee:0};
   for(const k of ['pass','marks','paths','via','manifest','picked','segments','entries','transfer','loss','lastNet'])delete v[k];
   Smes.clear(v);s.lines.splice(s.lines.indexOf(l),1);(s.depot??=[]).push(v);
  }
@@ -14,6 +14,7 @@ globalThis.Depo=(()=>{
   L.change(s,'Do depa',0,()=>list.forEach(l=>park(s,l)));return {count:list.length};
  }
  function sell(s,l){if(!all(s).includes(l)||Valky.held(s,l)||l.damage||l.transfer)return fail('Vůz není k dispozici.');
+  if(Odchod.restricted(s,where(s,l).pid))return fail(Odchod.redirect);
   const n=E.prodej(s,l);L.change(s,'Prodej vozu',-n,()=>{const a=l.park?s.depot:s.lines;a.splice(a.indexOf(l),1);E.book(s,'resale',n)});return {price:n};
  }
  function quote(s,list,via,cargo,picks){
@@ -44,6 +45,7 @@ globalThis.Depo=(()=>{
   for(const l of [...s.depot||[]]){
    if(!l.transfer){const n=fee(l);l.spent+=n;E.book(s,'run',n);if((s.month+1)%4)l.born++;continue}
    if(l.transfer.until>s.month+1)continue;
+   if(!l.transfer.via.length){delete l.transfer;continue}
    const r=L.route(s,l.transfer.via);delete l.transfer;if(r.error||!L.suitable(s,r,l))continue;
    const v=L.reset(l,r);v.lastNet=v.income-v.spent;s.lines.push(v);s.depot.splice(s.depot.indexOf(l),1);s.version++;
   }

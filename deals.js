@@ -29,11 +29,20 @@ Object.assign(Market,(()=>{
   if(b.holding.links.length||b.assets.some(Telecom.node))keys.push('tel');return keys;
  }
  function assetValue(b,part){return sum(Object.values(Holding.assets({...b,...part,holding:{...b.holding,links:part.links}})),x=>x)}
+ function listings(s,country='',field=''){
+  const unique=a=>[...new Set(a)],family=l=>Economy.family[l.vehicle];
+  return s.market.firms.map(b=>{
+   const countries=unique([...b.stops,...b.assets].map(a=>Riziko.name(Riziko.code(Transport.place(a.pid)))));
+   if(!countries.length)countries.push(Riziko.name(Riziko.code(M.homeOf(b))));
+   const fields=unique([...b.lines.map(l=>!Demand.human(l.cargo)?'Náklad':({bus:'Autobusy',ship:'Lodě',plane:'Letectví',train:'Vlaky',tram:'Tramvaje'})[family(l)]||'Ostatní'),...sectors(b).filter(k=>k!=='transit').map(k=>Holding.branches[k][0])]);
+   return {b,countries,fields,q:offer(s,b),profit:metrics(b).profit};
+  }).filter(x=>(!country||x.countries.includes(country))&&(!field||x.fields.includes(field))).sort((a,b)=>a.q.cost-b.q.cost);
+ }
  function offer(s,b,key='all',buyer=s){const full=key==='all',auction=s.market.auctions.includes(b),part=parts(b,key),v=metrics(b);
   const cash=full?b.cash:0,debt=full?b.debt:0,assets=assetValue(b,part),base=assets+cash-debt;
   // Žádná sleva z hotovosti. Sleva pouze z nepeněžního majetku, prémie za další integrace.
   const rate=auction?-.32:[.42,.24,-.12,-.2][v.state]+v.share*.12;
-  const ask=Math.ceil(Math.max(1000,base+Math.max(assets,rate>0?base:0)*rate,base*(auction?.68:.85)));
+  const ask=Math.ceil(Math.max(1000,base+Math.max(assets,rate>0?base:0)*rate+(full?assets*M.rules(s).premium:0),base*(auction?.68:.85)));
   const {rival,bid}=auction||v.state>=2?auctionBid(s,b,buyer,ask,debt):{bid:0};
   const fee=full?Math.ceil(4000+Math.max(assets,base)*14*buyer.market.bought/100):0;
   const cost=(bid?bid+500:ask)+fee,after=buyer.cash+cash-cost,credit=buyer.debt+debt;
@@ -47,6 +56,9 @@ Object.assign(Market,(()=>{
  }
  function transfer(b,t,part){const {stops,edges,lines,assets,links,port}=structuredClone(part),ids=new Map();
   for(const x of [...stops,...edges,...lines]){ids.set(x.id,t.next);x.id=t.next++}
+  // Vykreslené konce mohou být samostatné kopie zastávek, ne objekty v poli stops.
+  const points=new Set([...edges,...lines].flatMap(x=>x.points||[]));
+  for(const p of points)if(!stops.includes(p)&&ids.has(p.id))p.id=ids.get(p.id);
   for(const x of [...edges,...lines]){x.a=ids.get(x.a);x.b=ids.get(x.b)}
   for(const l of lines){l.edges=l.edges.map(id=>ids.get(id));delete l.pass;l.brand=b.holding.name;
    if(l.via){l.via=l.via.map(id=>ids.get(id));l.paths=l.paths.map(p=>p.map(id=>ids.get(id)));l.entries=Object.fromEntries(Object.entries(l.entries).map(([k,v])=>[ids.get(+k),v]))}
@@ -62,9 +74,11 @@ Object.assign(Market,(()=>{
   if(links.length)t.holding.fund.tel??=0;
   Transport.settle(t);Transport.settle(b);
  }
- function retire(s,b){const m=s.market,i=b.market.bot;m.firms.splice(m.firms.indexOf(b),1);m.retired.push(i);m.watch=m.watch.filter(x=>x!==i);if(m.incoming?.id===i)m.incoming=null}
- function acquire(s,b,cost,key='all',buyer=s){const q=offer(s,b,key,buyer);if(!q.ok||cost!==q.cost)return false;
-  transfer(b,buyer,q.part);Economy.book(buyer,'investment',cost);
+ function retire(s,b){const m=s.market,i=b.market.bot;m.firms.splice(m.firms.indexOf(b),1);m.retired.push(i);(m.returnAt??={})[i]=s.month+M.rules(s).wait;m.watch=m.watch.filter(x=>x!==i);if(m.incoming?.id===i)m.incoming=null}
+ function acquire(s,b,cost,key='all',buyer=s,merge=false){const q=offer(s,b,key,buyer);if(!q.ok||cost!==q.cost)return false;
+  const start=buyer.lines.length;transfer(b,buyer,q.part);
+  if(merge)for(const l of buyer.lines.slice(start))delete l.brand;
+  Economy.book(buyer,'investment',cost);
   if(q.full){buyer.debt+=b.debt;Economy.book(buyer,'credit',b.debt);Economy.book(buyer,'investment',b.debt-b.cash);buyer.market.bought++;retire(s,b)}
   else if(q.auction){if(!lots(b).length)s.market.auctions.splice(s.market.auctions.indexOf(b),1)}
   else Economy.book(b,'resale',cost);
@@ -77,7 +91,7 @@ Object.assign(Market,(()=>{
   retire(s,b);if(!b.safety.cases.length&&lots(b).length)s.market.auctions.push(b);M.report(s,b.holding.name+' končí v úpadku.')}
  function validateDeals(s,check,int,list,decode,bot){const m=s.market;
   for(const k of ['watch','auctions','bought'])if(!Object.hasOwn(m,k))m[k]=M.init()[k];
-  check(int(m.bought,6)&&list(m.watch,6)&&new Set(m.watch).size===m.watch.length&&m.watch.every(i=>m.firms.some(b=>b.market.bot===i)));
+  check(int(m.bought,Economy.END)&&list(m.watch,6)&&new Set(m.watch).size===m.watch.length&&m.watch.every(i=>m.firms.some(b=>b.market.bot===i)));
   check(list(m.auctions,bot?0:6));m.auctions=m.auctions.map(decode);
   check(new Set(m.auctions.map(b=>b.market.bot)).size===m.auctions.length&&m.auctions.every(b=>m.retired.includes(b.market.bot)&&b.market.lost&&b.month<=s.month));
   for(const l of s.lines)check(l.brand==null||typeof l.brand==='string'&&l.brand.length<=42);
@@ -86,5 +100,5 @@ Object.assign(Market,(()=>{
   const rival=s?.market.firms.find(t=>t!==b&&t!==buyer&&Holding.free(t)>ask*1.6&&t.debt+debt<=M.rules(t).limit);
   return {rival,bid:rival?Math.ceil(ask*1.06):0};
  }
- return {auctionBid,labels,sectors,metrics,parts,lots,offer,acquire,retire,bankrupt,validateDeals};
+ return {listings,transferLot:transfer,auctionBid,labels,sectors,metrics,parts,lots,offer,acquire,retire,bankrupt,validateDeals};
 })());

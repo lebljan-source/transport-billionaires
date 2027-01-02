@@ -8,7 +8,7 @@ globalThis.makePlanner=function(api,project,hint,complete){
  $('instant').onchange=()=>{try{localStorage.setItem('tb.instant',+$('instant').checked)}catch{}};
  const far=()=>api.view.d>19,drawn=()=>!!draft;
  function clear(){$('moveNote').textContent='';for(const el of document.querySelectorAll('.routePin'))el.classList.remove('routePin');via=[];draft=null;adding=false;orient=0;key='';panel.hidden=true;ghost.replaceChildren();document.body.classList.remove('quoting')}
- function cancel(){clear();hint('Návrh zrušen bez placení.')}
+ function cancel(){clear();complete(null,'Návrh zrušen bez placení.')}
  function accept(){
   if(!draft||draft.invalid)return;const {r,erase,space,version}=draft;
   if(version!==G.revision(s)||r.asset&&r.month!==s.month){clear();return hint('Síť se změnila. Vyber místo znovu.')}
@@ -142,7 +142,7 @@ globalThis.makePlanner=function(api,project,hint,complete){
   if(k==='erase'){
    const edge=s.edges.find(l=>l.remote&&l.nodes.some((p,i)=>{if(!i)return false;const [ax,az]=pixel(l.nodes[i-1]),[bx,bz]=pixel(p);return G.segment({x,z:y},{x:ax,z:az},{x:bx,z:bz})<16}));return erase(edge,e.pointerType!=='mouse');
   }
-  let nearest,r=23;for(const p of World.places){const [u,v]=pixel(p),len=Math.hypot(u-x,v-y);if(len<r){r=len;nearest=p}}
+  let nearest,r=23;for(const p of World.places){if(Evropa.start(p)>Economy.year(s))continue;const [u,v]=pixel(p),len=Math.hypot(u-x,v-y);if(len<r){r=len;nearest=p}}
   if(nearest)return city(nearest,k,e.pointerType!=='mouse');
   if(adding){const ray=new THREE.Raycaster();ray.setFromCamera({x:x/innerWidth*2-1,y:1-y/innerHeight*2},api.camera);
    const v=ray.ray.intersectSphere(new THREE.Sphere(new THREE.Vector3(),World.R),new THREE.Vector3());
